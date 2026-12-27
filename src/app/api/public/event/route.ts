@@ -8,7 +8,7 @@ export async function GET() {
     const data = await getPublicEventData();
     return NextResponse.json(data);
   } catch (err) {
-    console.error("Public event GET error:", err);
+    console.error("Public event GET error.");
     return NextResponse.json({ error: "Failed to load event configuration." }, { status: 500 });
   }
 }

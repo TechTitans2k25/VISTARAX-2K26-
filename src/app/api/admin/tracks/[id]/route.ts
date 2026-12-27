@@ -1,3 +1,4 @@
+import { readJson, assertSameOrigin } from "@/lib/security";
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -5,12 +6,14 @@ import { requireApiAdmin } from "@/lib/auth";
 import { trackSchema } from "@/lib/validation";
 
 export async function PATCH(req: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const originErr = assertSameOrigin(req);
+  if (originErr) return originErr;
   const auth = await requireApiAdmin();
   if (auth.error) return auth.error;
   const { id } = await context.params;
 
   try {
-    const body = await req.json();
+    const body = await readJson(req);
     const parsed = trackSchema.partial().safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid track update." }, { status: 400 });
@@ -28,7 +31,9 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
   }
 }
 
-export async function DELETE(_req: NextRequest, context: { params: Promise<{ id: string }> }) {
+export async function DELETE(req: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const originErr = assertSameOrigin(req);
+  if (originErr) return originErr;
   const auth = await requireApiAdmin();
   if (auth.error) return auth.error;
   const { id } = await context.params;

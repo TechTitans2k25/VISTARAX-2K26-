@@ -1,10 +1,12 @@
+import { verifyChallenge } from "@/lib/turnstile";
+import { verifiedQr } from "@/lib/payee";
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { attachSessionCookie, createSessionToken, hashPassword } from "@/lib/auth";
+import { attachSessionCookie, hashPassword } from "@/lib/auth";
 import { computeRegistrationFee, registrationSchema } from "@/lib/validation";
 import { generateRegistrationCode } from "@/lib/code-gen";
-import { assertSameOrigin, checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/security";
+import { readJson, assertSameOrigin, checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/security";
 import { triggerSingleRegistrationSyncAsync } from "@/lib/google-sheets";
 
 export async function POST(req: NextRequest) {
@@ -12,11 +14,11 @@ export async function POST(req: NextRequest) {
   if (originErr) return originErr;
 
   const ip = getClientIp(req);
-  const limit = checkRateLimit(`register:${ip}`, 10, 15 * 60 * 1000);
+  const limit = checkRateLimit(`register:${ip}`, 40, 5 * 60 * 1000);
   if (!limit.allowed) return rateLimitResponse(limit.retryAfterSec);
 
   try {
-    const body = await req.json();
+    const body = await readJson(req);
     const parsed = registrationSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
@@ -28,18 +30,28 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (!/^[a-f0-9]{64}$/i.test(process.env.SESSION_SECRET || "")) {
+      return NextResponse.json({ error: "Registration temporarily unavailable." }, { status: 503 });
+    }
     const data = parsed.data;
+    if (!await verifyChallenge(data.turnstileToken)) {
+      return NextResponse.json({ error: "Security check failed. Please retry." }, { status: 403 });
+    }
     const emailLower = data.email.toLowerCase();
 
     const settings = await prisma.eventSettings.findUnique({ where: { id: "main" } });
     if (!settings) {
       return NextResponse.json({ error: "Event settings not initialized." }, { status: 503 });
     }
-    if (!settings.isRegistrationOpen) {
+    if (!settings.isRegistrationOpen || !(Date.parse(settings.registrationDeadlineIso) > Date.now())) {
       return NextResponse.json(
         { error: "Registrations are currently closed by the organizers." },
         { status: 403 }
       );
+    }
+
+    if (process.env.NODE_ENV === "production" && !await verifiedQr(settings)) {
+      return NextResponse.json({ error: "Payments temporarily unavailable." }, { status: 503 });
     }
 
     const track = await prisma.hackathonTrack.findFirst({
@@ -85,9 +97,21 @@ export async function POST(req: NextRequest) {
       registrationCode = generateRegistrationCode("VX26");
     }
 
-    const passwordHash = hashPassword(data.password);
+    const passwordHash = await hashPassword(data.password);
 
     const created = await prisma.$transaction(async (tx) => {
+      // Recheck the fee snapshot and capacity under SQLite's transaction lock.
+      const current = await tx.eventSettings.findUnique({ where: { id: "main" } });
+      const available = await tx.hackathonTrack.findFirst({ where: { id: track.id, isActive: true } });
+      if (!available || !current?.isRegistrationOpen || current.currency !== "INR" ||
+          current.upiId !== settings.upiId || current.upiAccountName !== settings.upiAccountName ||
+          current.officialQrSha256 !== settings.officialQrSha256 ||
+          current.minTeamSize !== settings.minTeamSize || current.maxTeamSize !== settings.maxTeamSize ||
+          computeRegistrationFee(current, data.participationType, effectiveTeamSize) !== computedFee ||
+          !(Date.parse(current.registrationDeadlineIso) > Date.now()) || computedFee < 1 ||
+          await tx.registration.count({ where: { trackId: track.id, status: { not: "CANCELLED" } } }) >= available.maxTeams) {
+        return null;
+      }
       const user = await tx.user.create({
         data: {
           email: emailLower,
@@ -166,10 +190,10 @@ export async function POST(req: NextRequest) {
       return { user, participant, registration, payment };
     });
 
+    if (!created) return NextResponse.json({ error: "Track full or event settings changed. Refresh and try again." }, { status: 409 });
     // Non-blocking background sync to Google Sheets
     triggerSingleRegistrationSyncAsync(created.registration.registrationCode);
 
-    const token = createSessionToken(created.user);
     const res = NextResponse.json(
       {
         registrationCode: created.registration.registrationCode,
@@ -179,7 +203,7 @@ export async function POST(req: NextRequest) {
       },
       { status: 201 }
     );
-    attachSessionCookie(res, token);
+    await attachSessionCookie(res, created.user);
     return res;
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
@@ -188,7 +212,7 @@ export async function POST(req: NextRequest) {
         { status: 409 }
       );
     }
-    console.error("Registration POST error:", err);
+    console.error("Registration POST error.");
     return NextResponse.json(
       { error: "Unable to complete registration. Please try again." },
       { status: 500 }

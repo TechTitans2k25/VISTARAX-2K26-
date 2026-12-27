@@ -1,7 +1,7 @@
-import crypto from "node:crypto";
+
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { readPrivateImage } from "@/lib/storage";
+import { verifiedQr } from "@/lib/payee";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +10,7 @@ export async function GET(req: NextRequest) {
     const settings = await prisma.eventSettings.findUnique({
       where: { id: "main" },
       select: {
+        upiId: true, upiAccountName: true,
         officialQrStorageKey: true,
         officialQrMimeType: true,
         officialQrSha256: true,
@@ -24,30 +25,8 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const buffer = await readPrivateImage("qr", settings.officialQrStorageKey);
-    if (!buffer) {
-      return NextResponse.json(
-        { error: "Configured QR image file could not be read." },
-        { status: 404 }
-      );
-    }
-
-    // Cryptographic SHA-256 tamper protection: refuse to serve QR if modified on disk!
-    if (settings.officialQrSha256) {
-      const actualHash = crypto.createHash("sha256").update(buffer).digest("hex");
-      const expectedBuf = Buffer.from(settings.officialQrSha256, "hex");
-      const actualBuf = Buffer.from(actualHash, "hex");
-      if (
-        expectedBuf.length !== actualBuf.length ||
-        !crypto.timingSafeEqual(expectedBuf, actualBuf)
-      ) {
-        console.error("[SECURITY ALERT] Official UPI QR SHA-256 mismatch detected! Blocking QR response.");
-        return NextResponse.json(
-          { error: "QR integrity check failed. Please contact organizers immediately." },
-          { status: 500 }
-        );
-      }
-    }
+    const buffer = await verifiedQr(settings);
+    if (!buffer) return NextResponse.json({ error: "QR unavailable. Contact organizers." }, { status: 503 });
 
     const isDownload = req.nextUrl.searchParams.get("download") === "1";
     const ext =
@@ -71,7 +50,7 @@ export async function GET(req: NextRequest) {
 
     return new NextResponse(new Uint8Array(buffer), { status: 200, headers });
   } catch (err) {
-    console.error("Official QR GET error:", err);
+    console.error("Official QR GET error.");
     return NextResponse.json({ error: "Failed to retrieve QR image." }, { status: 500 });
   }
 }

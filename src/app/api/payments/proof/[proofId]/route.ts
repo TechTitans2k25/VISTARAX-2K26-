@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApiAuth } from "@/lib/auth";
@@ -39,7 +40,7 @@ export async function GET(
   }
 
   const buffer = await readPrivateImage("proofs", proof.storageKey);
-  if (!buffer) {
+  if (!buffer || createHash("sha256").update(buffer).digest("hex") !== proof.sha256Hash) {
     return NextResponse.json({ error: "Stored proof image could not be found." }, { status: 404 });
   }
 

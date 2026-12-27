@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-export const mobileRegex = /^[+\d][\d\s-]{8,16}$/;
-export const utrRegex = /^[A-Za-z0-9]{10,24}$/;
+export const mobileRegex = /^\+?(?:\d[ -]?){9,14}\d$/;
+export const utrRegex = /^\d{12}$/;
 
 export const teamMemberSchema = z.object({
   fullName: z.string().trim().min(2, "Member name must be at least 2 characters").max(100),
@@ -11,6 +11,7 @@ export const teamMemberSchema = z.object({
 
 export const registrationSchema = z
   .object({
+    turnstileToken: z.string().max(2048).optional(),
     // Step 1: Personal Info
     fullName: z.string().trim().min(2, "Full name is required").max(100),
     email: z.string().trim().email("Valid email address is required").max(140),
@@ -26,10 +27,10 @@ export const registrationSchema = z
 
     // Step 2: Participation
     participationType: z.enum(["INDIVIDUAL", "TEAM"]),
-    trackId: z.string().trim().min(1, "Please select a hackathon track"),
+    trackId: z.string().trim().min(1, "Please select a hackathon track").max(100),
     teamName: z.string().trim().max(80).optional().default(""),
     teamSize: z.number().int().min(1).max(10).optional().default(1),
-    members: z.array(teamMemberSchema).optional().default([]),
+    members: z.array(teamMemberSchema).max(9).optional().default([]),
 
     // Step 3: Account & Terms
     password: z
@@ -37,10 +38,13 @@ export const registrationSchema = z
       .min(8, "Password must be at least 8 characters")
       .max(100),
     agreedTerms: z.literal(true, {
-      errorMap: () => ({ message: "You must accept the rules, terms, and refund policy" }),
+      error: "You must accept the rules, terms, and refund policy",
     }),
   })
   .superRefine((data, ctx) => {
+    if (data.participationType === "INDIVIDUAL" && (data.members.length || data.teamSize !== 1)) {
+      ctx.addIssue({ code: "custom", path: ["members"], message: "Select team registration for multiple participants." });
+    }
     if (data.participationType === "TEAM") {
       if (!data.teamName || data.teamName.trim().length < 2) {
         ctx.addIssue({
@@ -80,8 +84,8 @@ export const registrationSchema = z
   });
 
 export const loginSchema = z.object({
-  email: z.string().trim().email("Enter a valid email address"),
-  password: z.string().min(1, "Password is required"),
+  email: z.string().trim().email("Enter a valid email address").max(140),
+  password: z.string().min(1, "Password is required").max(100),
 });
 
 export const profileUpdateSchema = z.object({
@@ -95,13 +99,13 @@ export const profileUpdateSchema = z.object({
 });
 
 export const paymentReviewSchema = z.object({
+  paymentVersion: z.string().datetime(),
+  bankUtr: z.string().trim().max(24).optional(),
+  bankAmount: z.number().int().positive().optional(),
   action: z.enum(["MARK_IN_PROGRESS", "APPROVE", "REJECT"]),
   rejectionReason: z.string().trim().max(400).optional().default(""),
   adminNotes: z.string().trim().max(500).optional().default(""),
-  registrationStatus: z
-    .enum(["REGISTERED", "CONFIRMED", "WAITLISTED", "CANCELLED"])
-    .optional(),
-});
+}).strict();
 
 export const trackSchema = z.object({
   slug: z.string().trim().min(2).max(60).regex(/^[a-z0-9-]+$/, "Use lowercase letters, numbers, and hyphens"),
@@ -126,10 +130,11 @@ export const prizeSchema = z.object({
   isActive: z.boolean().default(true),
 });
 
+const httpsUrl = z.string().trim().max(500).url().regex(/^https:\/\//i);
 export const sponsorSchema = z.object({
   name: z.string().trim().min(2).max(80),
   tier: z.enum(["PLATINUM", "GOLD", "SILVER", "COMMUNITY", "KNOWLEDGE"]),
-  websiteUrl: z.string().trim().url().or(z.literal("")).optional().default(""),
+  websiteUrl: httpsUrl.or(z.literal("")).optional().default(""),
   logoText: z.string().trim().min(1).max(32),
   logoDataUrl: z.string().max(400000).nullable().optional(),
   description: z.string().trim().max(220).optional().default(""),
@@ -155,7 +160,7 @@ export const eventSettingsUpdateSchema = z.object({
   evaluationCriteria: z.string().trim().max(300).optional(),
   eventStartIso: z.string().trim().min(10).max(60),
   eventEndIso: z.string().trim().min(10).max(60),
-  registrationDeadlineIso: z.string().trim().min(10).max(60),
+  registrationDeadlineIso: z.iso.datetime({ offset: true }),
   venueName: z.string().trim().min(2).max(140),
   venueCity: z.string().trim().min(2).max(80),
   venueAddress: z.string().trim().min(5).max(260),
@@ -171,15 +176,14 @@ export const eventSettingsUpdateSchema = z.object({
   currency: z.string().trim().min(3).max(6),
   upiId: z.string().trim().max(120).nullable().optional(),
   upiAccountName: z.string().trim().max(120).nullable().optional(),
-  paymentInstructions: z.string().trim().min(10).max(1200),
   supportEmail: z.string().trim().email().max(120),
   supportPhone: z.string().trim().max(60),
   organizationName: z.string().trim().max(140),
-  socialGithub: z.string().trim().max(200),
-  socialLinkedin: z.string().trim().max(200),
-  socialTwitter: z.string().trim().max(200),
-  socialInstagram: z.string().trim().max(200),
-  socialDiscord: z.string().trim().max(200),
+  socialGithub: httpsUrl.or(z.literal("")),
+  socialLinkedin: httpsUrl.or(z.literal("")),
+  socialTwitter: httpsUrl.or(z.literal("")),
+  socialInstagram: httpsUrl.or(z.literal("")),
+  socialDiscord: httpsUrl.or(z.literal("")),
   aboutVision: z.string().trim().max(600),
   aboutMission: z.string().trim().max(600),
   aboutWhoCanJoin: z.string().trim().max(600),
@@ -214,8 +218,8 @@ export function computeRegistrationFee(
  */
 export function sanitizeCsvCell(value: unknown): string {
   const str = String(value ?? "");
-  const trimmed = str.replace(/\r?\n/g, " ");
-  const safe = /^[=+\-@\t\r]/.test(trimmed) ? `'${trimmed}` : trimmed;
+  const trimmed = str.replace(/[\r\n\x00]/g, " ");
+  const safe = /^\s*[=+\-@\t\r＝＋－＠]/.test(trimmed) ? `'${trimmed}` : trimmed;
   if (/[",]/.test(safe)) {
     return `"${safe.replace(/"/g, '""')}"`;
   }

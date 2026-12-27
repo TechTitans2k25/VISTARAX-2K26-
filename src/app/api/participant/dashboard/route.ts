@@ -20,7 +20,9 @@ export async function GET() {
             },
           },
           payment: {
-            include: {
+            select: {
+              amountExpected: true, amountPaid: true, currency: true, utrNumber: true,
+              status: true, rejectionReason: true, verifiedAt: true, submittedAt: true,
               proofs: {
                 orderBy: { uploadedAt: "desc" },
                 select: {

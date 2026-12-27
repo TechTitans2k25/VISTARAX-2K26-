@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { attachSessionCookie, createSessionToken, verifyPassword } from "@/lib/auth";
+import { attachSessionCookie, verifyPassword } from "@/lib/auth";
 import { loginSchema } from "@/lib/validation";
-import { assertSameOrigin, checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/security";
+import { readJson, assertSameOrigin, checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/security";
 
 export async function POST(req: NextRequest) {
   const originErr = assertSameOrigin(req);
   if (originErr) return originErr;
 
   try {
-    const body = await req.json();
+    const body = await readJson(req);
     const parsed = loginSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
@@ -20,6 +20,10 @@ export async function POST(req: NextRequest) {
 
     const email = parsed.data.email.toLowerCase();
     const ip = getClientIp(req);
+    const bulk = checkRateLimit(`login-ip:${ip}`, 80, 60_000);
+    if (!bulk.allowed) return rateLimitResponse(bulk.retryAfterSec);
+    const account = checkRateLimit(`account:${email}`, 20, 900_000);
+    if (!account.allowed) return rateLimitResponse(account.retryAfterSec);
     const limit = checkRateLimit(`login:${ip}:${email}`, 8, 15 * 60 * 1000);
     if (!limit.allowed) {
       return rateLimitResponse(limit.retryAfterSec);
@@ -43,7 +47,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    if (!user || !verifyPassword(parsed.data.password, user.passwordHash)) {
+    if (!await verifyPassword(parsed.data.password, user?.passwordHash) || !user) {
       if (user?.role === "ADMIN") {
         await prisma.auditLog.create({
           data: {
@@ -61,7 +65,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const token = createSessionToken(user);
     const res = NextResponse.json({
       user: {
         id: user.id,
@@ -71,10 +74,10 @@ export async function POST(req: NextRequest) {
         registrationCode: user.participant?.registration?.registrationCode ?? null,
       },
     });
-    attachSessionCookie(res, token);
+    await attachSessionCookie(res, user);
     return res;
   } catch (err) {
-    console.error("Login error:", err);
+    console.error("Login error.");
     return NextResponse.json({ error: "Unable to sign in right now." }, { status: 500 });
   }
 }

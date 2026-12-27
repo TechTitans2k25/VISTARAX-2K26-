@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { prisma } from "./prisma";
-import { sanitizeCsvCell } from "./validation";
+
 
 export type SheetSyncMode = "APPS_SCRIPT_WEBHOOK" | "SERVICE_ACCOUNT_API" | "DISABLED";
 
@@ -58,8 +58,8 @@ const SHEET_HEADERS = [
 
 function cleanSheetValue(val: unknown): string | number {
   if (typeof val === "number") return val;
-  // Prevent Google Sheets formula injection (=, +, -, @)
-  return sanitizeCsvCell(val).replace(/^"|"$/g, "");
+  // Direct Sheets API uses RAW. Apps Script writes literal text with safeCell.
+  return String(val ?? "").replace(/[\r\n\x00]/g, " ");
 }
 
 export function getGoogleSheetsStatus(): {
@@ -67,7 +67,12 @@ export function getGoogleSheetsStatus(): {
   mode: SheetSyncMode;
   hasSpreadsheetId: boolean;
 } {
-  if (process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL?.startsWith("https://")) {
+  if (process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL) {
+    if (!process.env.GOOGLE_SHEETS_SPREADSHEET_ID || !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL) ||
+        !/^[a-f0-9]{64}$/i.test(process.env.GOOGLE_SHEETS_WEBHOOK_SECRET || "") ||
+        process.env.GOOGLE_SHEETS_WEBHOOK_SECRET === process.env.SESSION_SECRET) {
+      return { configured: false, mode: "DISABLED", hasSpreadsheetId: false };
+    }
     return { configured: true, mode: "APPS_SCRIPT_WEBHOOK", hasSpreadsheetId: Boolean(process.env.GOOGLE_SHEETS_SPREADSHEET_ID) };
   }
   if (
@@ -128,7 +133,7 @@ function toRowPayload(reg: {
       ? reg.team.members.map((m) => `${m.fullName} <${m.email}>`).join(" | ")
       : reg.participant.fullName,
     feeExpected: reg.payment?.amountExpected ?? reg.totalFee,
-    amountPaid: reg.payment?.amountPaid ?? "",
+    amountPaid: reg.payment?.status === "PAYMENT_APPROVED" ? reg.payment.amountPaid ?? "" : "",
     currency: reg.currency,
     utrNumber: reg.payment?.utrNumber ?? "",
     paymentStatus: reg.payment?.status ?? "PENDING_PAYMENT",
@@ -191,7 +196,7 @@ async function getServiceAccountAccessToken(): Promise<string> {
   const assertion = `${header}.${claim}.${signature}`;
 
   const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
+    method: "POST", signal: AbortSignal.timeout(10000), redirect: "error",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
@@ -207,40 +212,36 @@ async function getServiceAccountAccessToken(): Promise<string> {
 
 async function sendViaWebhook(action: "UPSERT_ROW" | "SYNC_ALL", rows: SheetRowPayload[]): Promise<void> {
   const webhookUrl = process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL!;
-  const secret = process.env.GOOGLE_SHEETS_WEBHOOK_SECRET || "";
-  const body = JSON.stringify({
-    action,
-    secret,
-    headers: SHEET_HEADERS,
-    rows,
-    values: rows.map(rowToArray),
-    syncedAt: new Date().toISOString(),
+  const secret = process.env.GOOGLE_SHEETS_WEBHOOK_SECRET!;
+  const nonce = crypto.randomUUID();
+  const message = JSON.stringify({ spreadsheetId: process.env.GOOGLE_SHEETS_SPREADSHEET_ID, action, nonce, timestamp: Date.now(), headers: SHEET_HEADERS, values: rows.map(rowToArray) });
+  const signature = crypto.createHmac("sha256", secret).update(message).digest("hex");
+  const body = JSON.stringify({ message, signature });
+  if (Buffer.byteLength(body) > 4000000) throw new Error("Sync batch too large");
+  let res = await fetch(webhookUrl, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(20000), body, redirect: "manual", cache: "no-store",
   });
-  const res = await fetch(webhookUrl, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body,
-    redirect: "follow",
-  });
-  if (!res.ok) {
-    throw new Error(`Apps Script webhook failed with HTTP ${res.status}`);
+  // ContentService returns its result via a one-use Google GET redirect.
+  if ([302, 303].includes(res.status)) {
+    const url = new URL(res.headers.get("location") || "");
+    if (url.origin !== "https://script.googleusercontent.com") throw new Error("Unexpected redirect");
+    res = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(10000), cache: "no-store" });
+  }
+  if (!res.ok) throw new Error("Webhook unavailable");
+  const ack = await res.json();
+  if (ack.ok !== true || ack.nonce !== nonce || ack.count !== rows.length || ack.mode !== action) {
+    throw new Error("Missing webhook acknowledgement");
   }
 }
 
 async function sendAllViaSheetsApi(rows: SheetRowPayload[]): Promise<void> {
   const spreadsheetId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID!;
   const token = await getServiceAccountAccessToken();
-  const range = encodeURIComponent("Registrations!A1:W");
-
-  const clearUrl = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${range}:clear`;
-  await fetch(clearUrl, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}` },
-  });
-
+  // Never erase the sheet before a replacement has been acknowledged.
   const putUrl = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent("Registrations!A1")}?valueInputOption=RAW`;
   const putRes = await fetch(putUrl, {
-    method: "PUT",
+    method: "PUT", signal: AbortSignal.timeout(20000), redirect: "error",
     headers: {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
@@ -250,12 +251,32 @@ async function sendAllViaSheetsApi(rows: SheetRowPayload[]): Promise<void> {
     }),
   });
   if (!putRes.ok) {
-    const errText = await putRes.text();
-    throw new Error(`Google Sheets API write failed (${putRes.status}): ${errText.slice(0, 200)}`);
+    throw new Error("Google Sheets write failed");
   }
+  const ack = await putRes.json();
+  if (ack.updatedRows !== rows.length + 1) throw new Error("Incomplete Sheets write");
+  const tail = encodeURIComponent(`Registrations!A${rows.length + 2}:W`);
+  const clear = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${tail}:clear`, {
+    method: "POST", headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(10000), redirect: "error",
+  });
+  if (!clear.ok) throw new Error("Sheet cleanup failed");
 }
 
-export async function syncAllRegistrationsToSheets(): Promise<{
+// One long-running Node instance owns the SQLite volume. Serialize full and
+// incremental writes across route bundles, loading current data inside the queue.
+const state = globalThis as typeof globalThis & { vxSync?: Promise<void> };
+function enqueue<T>(task: () => Promise<T>) {
+  const result = (state.vxSync || Promise.resolve()).then(task);
+  state.vxSync = result.then(() => {}, () => {});
+  return result;
+}
+
+export function syncAllRegistrationsToSheets() {
+  return enqueue(syncAll);
+}
+
+async function syncAll(): Promise<{
   synced: boolean;
   mode: SheetSyncMode;
   count: number;
@@ -309,7 +330,7 @@ export function triggerSingleRegistrationSyncAsync(registrationCode: string): vo
   const status = getGoogleSheetsStatus();
   if (!status.configured) return;
 
-  void (async () => {
+  void enqueue(async () => {
     try {
       const reg = await prisma.registration.findUnique({
         where: { registrationCode },
@@ -329,10 +350,10 @@ export function triggerSingleRegistrationSyncAsync(registrationCode: string): vo
           data: { sheetsLastSyncAt: new Date() },
         });
       } else {
-        await syncAllRegistrationsToSheets();
+        await syncAll();
       }
-    } catch (err) {
-      console.error("[GoogleSheets] Background sync warning:", err);
+    } catch {
+      console.error("[GoogleSheets] Sync failed. Retry Sync All in admin.");
     }
-  })();
+  });
 }

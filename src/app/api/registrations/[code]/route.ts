@@ -1,3 +1,4 @@
+import { verifiedQr, instructions } from "@/lib/payee";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApiAuth } from "@/lib/auth";
@@ -38,7 +39,9 @@ export async function GET(
         },
       },
       payment: {
-        include: {
+        select: {
+          upiIdSnapshot: true, amountExpected: true, amountPaid: true, currency: true, utrNumber: true,
+          status: true, rejectionReason: true, verifiedAt: true, submittedAt: true,
           proofs: {
             orderBy: { uploadedAt: "desc" },
             select: {
@@ -88,6 +91,8 @@ export async function GET(
     },
   });
 
+  const ready = !!settings && settings.upiId === registration.payment?.upiIdSnapshot &&
+    Boolean(await verifiedQr(settings));
   return NextResponse.json({
     registration,
     paymentConfig: settings
@@ -102,12 +107,12 @@ export async function GET(
           durationLabel: settings.durationLabel,
           formatLabel: settings.formatLabel,
           currency: settings.currency,
-          upiId: settings.upiId,
-          upiAccountName: settings.upiAccountName,
-          hasOfficialQr: Boolean(settings.officialQrStorageKey),
-          qrIntegrityVerified: Boolean(settings.officialQrSha256),
+          upiId: ready ? settings.upiId : null,
+          upiAccountName: ready ? settings.upiAccountName : null,
+          hasOfficialQr: ready,
+          qrIntegrityVerified: ready,
           officialQrUpdatedAt: settings.officialQrUpdatedAt?.toISOString() ?? null,
-          paymentInstructions: settings.paymentInstructions,
+          paymentInstructions: ready ? instructions : "Payments paused. Contact the organizers before sending money.",
           supportEmail: settings.supportEmail,
           supportPhone: settings.supportPhone,
         }

@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireApiAuth } from "@/lib/auth";
 import { savePrivateImage, deletePrivateImage } from "@/lib/storage";
 import { utrRegex } from "@/lib/validation";
-import { assertSameOrigin, checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/security";
+import { readUpload, assertSameOrigin, checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/security";
 import { triggerSingleRegistrationSyncAsync } from "@/lib/google-sheets";
 
 const MAX_PROOF_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
   if (originErr) return originErr;
 
   const ip = getClientIp(req);
-  const limit = checkRateLimit(`pay:${ip}`, 12, 15 * 60 * 1000);
+  const limit = checkRateLimit(`pay:${ip}`, 80, 5 * 60 * 1000);
   if (!limit.allowed) return rateLimitResponse(limit.retryAfterSec);
 
   let savedStorageKey: string | null = null;
@@ -22,10 +22,14 @@ export async function POST(req: NextRequest) {
     const auth = await requireApiAuth();
     if (auth.error) return auth.error;
 
-    const formData = await req.formData();
+    const participantLimit = checkRateLimit(`proof:${auth.session.userId}`, 12, 15 * 60_000);
+    if (!participantLimit.allowed) return rateLimitResponse(participantLimit.retryAfterSec);
+
+    const formData = await readUpload(req, MAX_PROOF_BYTES);
+    if (!formData) return NextResponse.json({ error: "Invalid or oversized upload." }, { status: 400 });
     const registrationCode = String(formData.get("registrationCode") || "").trim().toUpperCase();
     const utrRaw = String(formData.get("utrNumber") || "").trim().toUpperCase().replace(/\s+/g, "");
-    const amountPaidRaw = Number(formData.get("amountPaid"));
+    const amountPaidRaw = String(formData.get("amountPaid") || "").trim();
     const proofFile = formData.get("screenshot");
 
     if (!registrationCode) {
@@ -33,11 +37,11 @@ export async function POST(req: NextRequest) {
     }
     if (!utrRegex.test(utrRaw)) {
       return NextResponse.json(
-        { error: "Enter a valid UPI Transaction ID / UTR number (10–24 alphanumeric characters)." },
+        { error: "Enter the 12-digit UPI reference (UTR)." },
         { status: 400 }
       );
     }
-    if (!Number.isFinite(amountPaidRaw) || amountPaidRaw <= 0) {
+    if (!/^[1-9]\d{0,7}(?:\.0{1,2})?$/.test(amountPaidRaw)) {
       return NextResponse.json({ error: "Please confirm a valid payment amount." }, { status: 400 });
     }
     if (!(proofFile instanceof File)) {
@@ -60,23 +64,23 @@ export async function POST(req: NextRequest) {
     }
 
     // Strict ownership check
-    if (registration.participant.userId !== auth.session.userId && auth.session.role !== "ADMIN") {
+    if (registration.participant.userId !== auth.session.userId) {
       return NextResponse.json({ error: "Forbidden." }, { status: 403 });
     }
 
-    if (registration.payment.status === "PAYMENT_APPROVED") {
+    if (registration.status === "CANCELLED" || !["PENDING_PAYMENT", "PAYMENT_REJECTED"].includes(registration.payment.status)) {
       return NextResponse.json(
-        { error: "This payment has already been approved by an organizer." },
+        { error: "Submission closed. Check your dashboard before paying again." },
         { status: 409 }
       );
     }
 
     // Verify submitted amount matches expected fee
-    const roundedAmount = Math.round(amountPaidRaw);
-    if (roundedAmount !== registration.payment.amountExpected) {
+    const amount = Number(amountPaidRaw);
+    if (amount !== registration.payment.amountExpected) {
       return NextResponse.json(
         {
-          error: `Confirmed amount (${roundedAmount}) must match the exact registration fee (${registration.payment.amountExpected} ${registration.payment.currency}).`,
+          error: `Confirmed amount (${amount}) must match the exact registration fee (${registration.payment.amountExpected} ${registration.payment.currency}).`,
         },
         { status: 400 }
       );
@@ -101,33 +105,25 @@ export async function POST(req: NextRequest) {
     const saved = await savePrivateImage("proofs", proofFile, MAX_PROOF_BYTES);
     savedStorageKey = saved.storageKey;
 
-    // Anti-fraud check: prevent reusing the exact same payment screenshot on another registration
-    const dupProof = await prisma.paymentProof.findFirst({
-      where: {
-        sha256Hash: saved.sha256Hash,
-        paymentId: { not: registration.payment.id },
-      },
-      select: { id: true },
-    });
-    if (dupProof) {
-      await deletePrivateImage("proofs", saved.storageKey);
-      savedStorageKey = null;
-      return NextResponse.json(
-        { error: "This exact payment screenshot has already been uploaded for another registration. Please upload your own unique payment receipt." },
-        { status: 409 }
-      );
-    }
-
-    const settings = await prisma.eventSettings.findUnique({
-      where: { id: "main" },
-      select: { upiId: true },
-    });
-
-    // IMPORTANT: Never auto-approve payment! Always move to PAYMENT_SUBMITTED for manual verification.
+    // Serialize duplicate detection and the state transition in one SQLite write transaction.
+    const payment = registration.payment;
     const updated = await prisma.$transaction(async (tx) => {
+      const duplicate = await tx.paymentProof.findFirst({
+        where: { sha256Hash: saved.sha256Hash, paymentId: { not: payment.id } },
+        select: { id: true },
+      });
+      if (duplicate) return null;
+      const updatedPayment = await tx.payment.update({
+        where: { id: payment.id, updatedAt: payment.updatedAt, status: payment.status },
+        data: {
+          utrNumber: utrRaw, amountPaid: amount, status: "PAYMENT_SUBMITTED",
+          rejectionReason: null, submittedAt: new Date(), verifiedAt: null, verifiedById: null,
+        },
+        select: { status: true, submittedAt: true },
+      });
       await tx.paymentProof.create({
         data: {
-          paymentId: registration.payment!.id,
+          paymentId: payment.id,
           storageKey: saved.storageKey,
           originalFilename: saved.originalFilename,
           mimeType: saved.mimeType,
@@ -137,30 +133,13 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      return tx.payment.update({
-        where: { id: registration.payment!.id },
-        data: {
-          utrNumber: utrRaw,
-          amountPaid: roundedAmount,
-          upiIdSnapshot: settings?.upiId ?? registration.payment!.upiIdSnapshot,
-          status: "PAYMENT_SUBMITTED",
-          rejectionReason: null,
-          submittedAt: new Date(),
-        },
-        include: {
-          proofs: {
-            orderBy: { uploadedAt: "desc" },
-            select: {
-              id: true,
-              originalFilename: true,
-              mimeType: true,
-              fileSize: true,
-              uploadedAt: true,
-            },
-          },
-        },
-      });
+      return updatedPayment;
     });
+    if (!updated) {
+      await deletePrivateImage("proofs", saved.storageKey);
+      return NextResponse.json({ error: "Receipt already used for another registration." }, { status: 409 });
+    }
+    savedStorageKey = null;
 
     // Async sync updated payment status + UTR to Google Sheets
     triggerSingleRegistrationSyncAsync(registration.registrationCode);
@@ -173,16 +152,16 @@ export async function POST(req: NextRequest) {
     if (savedStorageKey) {
       await deletePrivateImage("proofs", savedStorageKey);
     }
-    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && ["P2002", "P2025", "P2034"].includes(err.code)) {
       return NextResponse.json(
-        { error: "This UTR / Transaction ID is already registered in our system." },
+        { error: "Duplicate UTR or payment state changed. Refresh your dashboard." },
         { status: 409 }
       );
     }
     const msg = err instanceof Error ? err.message : "Failed to submit payment proof.";
     const isValidation =
       msg.includes("Invalid image") || msg.includes("exceeds maximum") || msg.includes("empty");
-    console.error("Payment submit error:", err);
-    return NextResponse.json({ error: msg }, { status: isValidation ? 400 : 500 });
+    if (!isValidation) console.error("Payment submit error.");
+    return NextResponse.json({ error: isValidation ? msg : "Payment proof could not be saved." }, { status: isValidation ? 400 : 500 });
   }
 }

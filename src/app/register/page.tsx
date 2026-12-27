@@ -9,5 +9,5 @@ export default async function RegisterPage({
   searchParams: Promise<{ track?: string }>;
 }) {
   const [data, params] = await Promise.all([getPublicEventData(), searchParams]);
-  return <RegisterWizard data={data} initialTrackId={params.track} />;
+  return <RegisterWizard siteKey={process.env.TURNSTILE_SITE_KEY} data={data} initialTrackId={params.track} />;
 }

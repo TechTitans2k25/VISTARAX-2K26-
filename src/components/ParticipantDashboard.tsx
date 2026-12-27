@@ -260,12 +260,12 @@ export function ParticipantDashboard() {
                 {reg.registrationCode}
                 {copied ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
               </button>
-              <Link
+              {payment?.status === "PAYMENT_APPROVED" && reg.status === "CONFIRMED" && <Link
                 href={`/confirmation/${encodeURIComponent(reg.registrationCode)}`}
                 className="inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-xs font-bold uppercase tracking-wider text-white hover:border-cyan-400/40"
               >
                 <FileText className="h-4 w-4 text-cyan-400" /> Download Confirmation
-              </Link>
+              </Link>}
             </div>
           )}
         </div>

@@ -1,5 +1,5 @@
 import { prisma } from "./prisma";
-import { getGoogleSheetsStatus } from "./google-sheets";
+import { verifiedQr } from "./payee";
 
 export async function getPublicEventData() {
   const [settings, tracks, timeline, prizes, sponsors, faqs, registrationCount, teamCount] =
@@ -42,7 +42,8 @@ export async function getPublicEventData() {
         venueAddress: settings.venueAddress,
         durationLabel: settings.durationLabel,
         formatLabel: settings.formatLabel,
-        isRegistrationOpen: settings.isRegistrationOpen,
+        isRegistrationOpen: settings.isRegistrationOpen && Date.parse(settings.registrationDeadlineIso) > Date.now() &&
+          (process.env.NODE_ENV !== "production" || Boolean(process.env.TURNSTILE_SITE_KEY && process.env.TURNSTILE_SECRET_KEY && await verifiedQr(settings))),
         feeMode: settings.feeMode,
         individualFee: settings.individualFee,
         teamFeeFlat: settings.teamFeeFlat,
@@ -50,11 +51,6 @@ export async function getPublicEventData() {
         minTeamSize: settings.minTeamSize,
         maxTeamSize: settings.maxTeamSize,
         currency: settings.currency,
-        upiId: settings.upiId,
-        upiAccountName: settings.upiAccountName,
-        hasOfficialQr: Boolean(settings.officialQrStorageKey),
-        officialQrUpdatedAt: settings.officialQrUpdatedAt?.toISOString() ?? null,
-        paymentInstructions: settings.paymentInstructions,
         supportEmail: settings.supportEmail,
         supportPhone: settings.supportPhone,
         organizationName: settings.organizationName,
@@ -72,7 +68,7 @@ export async function getPublicEventData() {
         statsMentorsCount: settings.statsMentorsCount,
         statsCollegesCount: settings.statsCollegesCount,
         isPlaceholderNoticeOn: settings.isPlaceholderNoticeOn,
-        sheetsConfigured: getGoogleSheetsStatus().configured,
+
       }
     : null;
 

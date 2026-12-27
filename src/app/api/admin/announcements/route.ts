@@ -1,3 +1,4 @@
+import { readJson, assertSameOrigin } from "@/lib/security";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApiAdmin } from "@/lib/auth";
@@ -16,10 +17,12 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const originErr = assertSameOrigin(req);
+  if (originErr) return originErr;
   const auth = await requireApiAdmin();
   if (auth.error) return auth.error;
   try {
-    const body = await req.json();
+    const body = await readJson(req);
     const parsed = announcementSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid announcement." }, { status: 400 });

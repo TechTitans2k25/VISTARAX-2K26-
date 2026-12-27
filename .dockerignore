@@ -1,0 +1,12 @@
+*
+!package*.json
+!src
+!src/**
+!prisma
+!prisma/schema.prisma
+!prisma/seed.mjs
+!scripts
+!scripts/**
+!tsconfig.json
+!postcss.config.mjs
+!next.config.ts

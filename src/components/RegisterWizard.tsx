@@ -21,6 +21,7 @@ import {
 import type { PublicEventData } from "@/lib/public-data";
 import { formatCurrency } from "@/lib/format";
 import { DynamicIcon } from "./DynamicIcon";
+import { RegistrationChallenge } from "./RegistrationChallenge";
 import { Navbar } from "./ui/Navbar";
 
 interface MemberDraft {
@@ -42,10 +43,11 @@ const YEARS = [
 
 export function RegisterWizard({
   data,
-  initialTrackId,
+  initialTrackId, siteKey,
 }: {
   data: PublicEventData;
   initialTrackId?: string;
+  siteKey?: string;
 }) {
   const router = useRouter();
   const { settings, tracks } = data;
@@ -55,6 +57,8 @@ export function RegisterWizard({
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [error, setError] = useState<string | null>(null);
+  const [token, setToken] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -72,9 +76,9 @@ export function RegisterWizard({
   const [participationType, setParticipationType] = useState<"INDIVIDUAL" | "TEAM">("TEAM");
   const [teamName, setTeamName] = useState("");
   const [teamSize, setTeamSize] = useState<number>(Math.max(minTeam, 2));
-  const [members, setMembers] = useState<MemberDraft[]>([
-    { fullName: "", email: "", roleLabel: "Developer" },
-  ]);
+  const [members, setMembers] = useState<MemberDraft[]>(() =>
+    Array.from({ length: Math.max(1, minTeam - 1) }, () => ({ fullName: "", email: "", roleLabel: "Developer" }))
+  );
   const [trackId, setTrackId] = useState<string>(
     tracks.some((t) => t.id === initialTrackId) ? initialTrackId! : tracks[0]?.id || ""
   );
@@ -117,7 +121,7 @@ export function RegisterWizard({
   function validateStep1(): string | null {
     if (fullName.trim().length < 2) return "Enter your full name.";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return "Enter a valid email address.";
-    if (!/^[+\d][\d\s-]{8,16}$/.test(mobile.trim())) return "Enter a valid mobile number (10–15 digits).";
+    if (!/^\+?(?:\d[ -]?){9,14}\d$/.test(mobile.trim())) return "Enter a valid mobile number (10–15 digits).";
     if (college.trim().length < 2) return "Enter your college / university name.";
     if (department.trim().length < 2) return "Enter your department.";
     if (!yearOfStudy) return "Select your year of study.";
@@ -175,6 +179,7 @@ export function RegisterWizard({
     if (password !== confirmPassword) return setError("Passwords do not match.");
     if (!agreedTerms) return setError("Please accept the Terms, Rules, and Refund Policy to continue.");
 
+    if (siteKey && !token) return setError("Complete the security check first.");
     setSubmitting(true);
     try {
       const res = await fetch("/api/registrations", {
@@ -196,18 +201,19 @@ export function RegisterWizard({
           members: participationType === "TEAM" ? members : [],
           password,
           agreedTerms: true,
+          turnstileToken: token,
         }),
       });
       const json = await res.json();
       if (!res.ok) {
         setError(json.error || "Unable to complete registration.");
-        setSubmitting(false);
+        setSubmitting(false); setToken(""); setAttempt(n => n + 1);
         return;
       }
       router.push(`/register/payment/${encodeURIComponent(json.registrationCode)}`);
     } catch {
       setError("Network error while submitting registration. Please retry.");
-      setSubmitting(false);
+      setSubmitting(false); setToken(""); setAttempt(n => n + 1);
     }
   }
 
@@ -755,6 +761,7 @@ export function RegisterWizard({
                   </div>
                 </div>
 
+                {siteKey && <RegistrationChallenge key={attempt} siteKey={siteKey} onToken={setToken} />}
                 {/* Terms */}
                 <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-xs text-slate-300">
                   <input
