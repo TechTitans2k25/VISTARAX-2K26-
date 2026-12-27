@@ -1,0 +1,308 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Local zero-config SQLite database.
+// To deploy on Supabase / PostgreSQL: change provider to "postgresql" and set DATABASE_URL in .env.
+// See supabase/schema.sql for the production PostgreSQL DDL + Row Level Security policies.
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  role         String   @default("PARTICIPANT") // PARTICIPANT | ADMIN
+  fullName     String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  participant      Participant?
+  verifiedPayments Payment[]      @relation("PaymentVerifier")
+  uploadedProofs   PaymentProof[] @relation("ProofUploader")
+  announcements    Announcement[] @relation("AnnouncementAuthor")
+  auditLogs        AuditLog[]     @relation("AuditActor")
+}
+
+model Participant {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  fullName    String
+  email       String   @unique
+  mobile      String
+  college     String
+  department  String
+  yearOfStudy String
+  city        String
+  country     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  registration Registration?
+  ledTeams     Team[]        @relation("TeamLeader")
+
+  @@index([college])
+  @@index([mobile])
+}
+
+model HackathonTrack {
+  id               String   @id @default(cuid())
+  slug             String   @unique
+  title            String
+  shortDescription String
+  description      String
+  iconName         String   @default("Cpu")
+  accentColor      String   @default("#00F0FF")
+  prizeNote        String   @default("Special Track Trophy + Goodies")
+  maxTeams         Int      @default(40)
+  sortOrder        Int      @default(0)
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  registrations Registration[]
+
+  @@index([isActive, sortOrder])
+}
+
+model Registration {
+  id                String   @id @default(cuid())
+  registrationCode  String   @unique
+  participantId     String   @unique
+  participationType String   // INDIVIDUAL | TEAM
+  trackId           String
+  status            String   @default("REGISTERED") // REGISTERED | CONFIRMED | WAITLISTED | CANCELLED
+  teamNameSnapshot  String?
+  teamSize          Int      @default(1)
+  totalFee          Int
+  currency          String   @default("INR")
+  agreedTerms       Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  participant Participant    @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  track       HackathonTrack @relation(fields: [trackId], references: [id], onDelete: Restrict)
+  team        Team?
+  payment     Payment?
+
+  @@index([trackId])
+  @@index([participationType])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Team {
+  id             String   @id @default(cuid())
+  name           String
+  size           Int
+  leaderId       String
+  registrationId String   @unique
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  leader       Participant  @relation("TeamLeader", fields: [leaderId], references: [id], onDelete: Restrict)
+  registration Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  members      TeamMember[]
+
+  @@index([name])
+}
+
+model TeamMember {
+  id        String   @id @default(cuid())
+  teamId    String
+  fullName  String
+  email     String
+  isLeader  Boolean  @default(false)
+  roleLabel String   @default("Member")
+  createdAt DateTime @default(now())
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, email])
+  @@index([email])
+}
+
+model Payment {
+  id              String    @id @default(cuid())
+  registrationId  String    @unique
+  amountExpected  Int
+  amountPaid      Int?
+  currency        String    @default("INR")
+  utrNumber       String?   @unique
+  upiIdSnapshot   String?
+  status          String    @default("PENDING_PAYMENT") // PENDING_PAYMENT | PAYMENT_SUBMITTED | VERIFICATION_IN_PROGRESS | PAYMENT_APPROVED | PAYMENT_REJECTED
+  rejectionReason String?
+  adminNotes      String?
+  verifiedById    String?
+  verifiedAt      DateTime?
+  submittedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  registration Registration   @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  verifiedBy   User?          @relation("PaymentVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
+  proofs       PaymentProof[]
+
+  @@index([status])
+  @@index([submittedAt])
+}
+
+model PaymentProof {
+  id               String   @id @default(cuid())
+  paymentId        String
+  storageKey       String   @unique
+  originalFilename String
+  mimeType         String
+  fileSize         Int
+  sha256Hash       String
+  uploadedById     String
+  uploadedAt       DateTime @default(now())
+
+  payment    Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  uploadedBy User    @relation("ProofUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@index([paymentId])
+  @@index([sha256Hash])
+}
+
+model Prize {
+  id         String   @id @default(cuid())
+  rankLabel  String
+  title      String
+  amountText String
+  perks      String
+  tier       String   @default("SPECIAL") // FIRST | SECOND | THIRD | SPECIAL | PERK
+  sortOrder  Int      @default(0)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([tier, sortOrder])
+}
+
+model Sponsor {
+  id          String   @id @default(cuid())
+  name        String
+  tier        String   // PLATINUM | GOLD | SILVER | COMMUNITY | KNOWLEDGE
+  websiteUrl  String?
+  logoText    String
+  logoDataUrl String?
+  description String?
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tier, sortOrder])
+}
+
+model Announcement {
+  id          String   @id @default(cuid())
+  title       String
+  message     String
+  priority    String   @default("INFO") // INFO | IMPORTANT | URGENT
+  audience    String   @default("ALL")  // ALL | APPROVED_ONLY | PENDING_PAYMENT
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  createdBy User @relation("AnnouncementAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([createdAt])
+}
+
+model TimelineItem {
+  id          String   @id @default(cuid())
+  phase       String
+  title       String
+  dateLabel   String
+  description String
+  iconName    String   @default("Sparkles")
+  sortOrder   Int      @default(0)
+  isHighlight Boolean  @default(false)
+
+  @@index([sortOrder])
+}
+
+model FaqItem {
+  id        String @id @default(cuid())
+  question  String
+  answer    String
+  category  String @default("General")
+  sortOrder Int    @default(0)
+
+  @@index([category, sortOrder])
+}
+
+model EventSettings {
+  id                      String    @id @default("main")
+  eventName               String    @default("VISTARAX 2K26")
+  editionLabel            String    @default("DSU • DEPT OF IT • TECH TITANS")
+  tagline                 String    @default("CODE. CREATE. CONQUER.")
+  heroSubtitle            String    @default("A 24-hour flagship hackathon organized by TECH TITANS, Department of Information Technology, Dhanalakshmi Srinivasan University — identify real-world problems and build functional prototypes in 24 hours.")
+  universityName          String    @default("Dhanalakshmi Srinivasan University (DSU)")
+  departmentName          String    @default("Department of Information Technology")
+  organizerGroupName      String    @default("TECH TITANS")
+  evaluationCriteria      String    @default("Innovation, Technical Implementation, Functionality, Feasibility, Impact, Presentation")
+  eventStartIso           String    @default("2027-01-22T11:00:00+05:30")
+  eventEndIso             String    @default("2027-01-23T11:30:00+05:30")
+  registrationDeadlineIso String    @default("2027-01-19T23:59:59+05:30")
+  venueName               String    @default("DSU School of Engineering & Technology [Update Hall Name]")
+  venueCity               String    @default("Samayapuram, Trichy")
+  venueAddress            String    @default("School of Engineering & Technology, Dhanalakshmi Srinivasan University, Dept. of Information Technology")
+  durationLabel           String    @default("24 Hours Non-Stop")
+  formatLabel             String    @default("On-Campus Team Hackathon")
+  isRegistrationOpen      Boolean   @default(true)
+  feeMode                 String    @default("FLAT_TEAM") // FLAT_TEAM | PER_PERSON
+  individualFee           Int       @default(200)
+  teamFeeFlat             Int       @default(600)
+  teamFeePerMember        Int       @default(199)
+  minTeamSize             Int       @default(2)
+  maxTeamSize             Int       @default(4)
+  currency                String    @default("INR")
+  upiId                   String?
+  upiAccountName          String?
+  officialQrStorageKey    String?
+  officialQrMimeType      String?
+  officialQrSha256        String?
+  officialQrUpdatedAt     DateTime?
+  sheetsSpreadsheetId     String?
+  sheetsLastSyncAt        DateTime?
+  paymentInstructions     String    @default("Scan the official UPI QR code (Payee: Sudalai S • sankarank1977-1@okaxis) using GPay, PhonePe, Paytm, or BHIM. Enter the exact registration fee displayed above, complete the payment, then upload the receipt screenshot and 12-digit UTR number below for manual verification by TECH TITANS.")
+  supportEmail            String    @default("techtitans@gmail.com")
+  supportPhone            String    @default("+91 90000 00000 [Update in Admin]")
+  organizationName        String    @default("TECH TITANS • Dept. of Information Technology, DSU School of Engineering & Technology")
+  websiteUrl              String    @default("https://vistarax.dsu.edu.in")
+  socialGithub            String    @default("https://github.com")
+  socialLinkedin          String    @default("https://linkedin.com")
+  socialTwitter           String    @default("https://x.com")
+  socialInstagram         String    @default("https://instagram.com")
+  socialDiscord           String    @default("https://discord.com")
+  aboutVision             String    @default("To enhance students' technical skills, creativity, problem-solving abilities, teamwork, leadership, and industry readiness through hands-on development and rapid prototyping.")
+  aboutMission            String    @default("Provide students with a high-energy 24-hour platform to identify real-world problems, explore emerging technologies, strengthen practical knowledge, and present functional prototypes.")
+  aboutWhoCanJoin         String    @default("Students passionate about engineering, AI, web/app development, cybersecurity, and problem solving. Work individually or in teams to ideate, design, develop, test, and pitch.")
+  statsPrizePool          String    @default("Exciting Prizes")
+  statsBuildersTarget     String    @default("24 HRS")
+  statsMentorsCount       String    @default("4 Phases")
+  statsCollegesCount      String    @default("6 Criteria")
+  isPlaceholderNoticeOn   Boolean   @default(true)
+  updatedAt               DateTime  @updatedAt
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  action     String
+  targetType String
+  targetId   String
+  details    String?
+  createdAt  DateTime @default(now())
+
+  actor User @relation("AuditActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt])
+  @@index([targetType, targetId])
+}
