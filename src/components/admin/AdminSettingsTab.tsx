@@ -48,7 +48,7 @@ export function AdminSettingsTab() {
   const [saving, setSaving] = useState(false);
   const [uploadingQr, setUploadingQr] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [sheetsStatus, setSheetsStatus] = useState<{ configured: boolean; mode: string; lastSyncAt: string | null } | null>(null);
+  const [sheetsStatus, setSheetsStatus] = useState<{ configured: boolean; mode: string; lastSyncAt: string | null; spreadsheetId?: string | null } | null>(null);
   const [syncingSheets, setSyncingSheets] = useState(false);
 
   async function load() {
@@ -172,12 +172,22 @@ export function AdminSettingsTab() {
               <p className="text-xs text-slate-400">
                 Status:{" "}
                 <strong className={sheetsStatus?.configured ? "text-emerald-300" : "text-amber-300"}>
-                  {sheetsStatus?.configured ? `Connected (${sheetsStatus.mode})` : "Not configured yet"}
+                  {sheetsStatus?.configured ? `Connected (${sheetsStatus.mode})` : "Sheet linked — awaiting webhook/API credentials"}
                 </strong>
                 {sheetsStatus?.lastSyncAt
                   ? ` • Last sync: ${new Date(sheetsStatus.lastSyncAt).toLocaleString("en-IN")}`
-                  : " • Paste Apps Script URL from google-sheets/Code.gs into .env"}
+                  : " • Deploy google-sheets/Code.gs as Web App & paste URL into .env"}
               </p>
+              {sheetsStatus?.spreadsheetId && (
+                <a
+                  href={`https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetsStatus.spreadsheetId)}/edit`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1 inline-block font-mono text-[11px] text-cyan-300 underline hover:text-white"
+                >
+                  Open Linked Google Sheet ↗
+                </a>
+              )}
             </div>
           </div>
           <button

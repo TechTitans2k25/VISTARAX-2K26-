@@ -17,6 +17,6 @@ export async function GET() {
   return NextResponse.json({
     ...getGoogleSheetsStatus(),
     lastSyncAt: settings?.sheetsLastSyncAt?.toISOString() ?? null,
-    spreadsheetId: settings?.sheetsSpreadsheetId ?? null,
+    spreadsheetId: settings?.sheetsSpreadsheetId || process.env.GOOGLE_SHEETS_SPREADSHEET_ID || null,
   });
 }

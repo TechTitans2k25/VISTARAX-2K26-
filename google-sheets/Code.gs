@@ -1,9 +1,9 @@
 /**
  * VISTARAX 2K26 — Google Sheets Backend Webhook (Apps Script)
+ * Target Sheet: https://docs.google.com/spreadsheets/d/1IlSOj35WRpj1Y9TK7fHKp5JyLWIsXOKH1JaxOWgmSvs/edit
  * -----------------------------------------------------------
  * 2-MINUTE SETUP:
- * 1. Create a new Google Sheet named "VISTARAX 2K26 Registrations".
- * 2. Open Extensions -> Apps Script, delete existing code, paste this file.
+ * 1. Open the sheet above -> Extensions -> Apps Script, delete existing code, paste this file.
  * 3. Click Project Settings (gear icon) -> Script Properties -> Add:
  *    - Key: WEBHOOK_SECRET
  *    - Value: (exact value of GOOGLE_SHEETS_WEBHOOK_SECRET from your .env)

@@ -58,6 +58,7 @@ async function main() {
 
   const officialUpiId = process.env.OFFICIAL_UPI_ID || null;
   const officialUpiName = process.env.OFFICIAL_UPI_NAME || null;
+  const defaultSheetId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID || "1IlSOj35WRpj1Y9TK7fHKp5JyLWIsXOKH1JaxOWgmSvs";
 
   // 2. Event Settings (VISTARAX 2K26 — DSU, Dept. of IT, TECH TITANS)
   await prisma.eventSettings.upsert({
@@ -102,6 +103,7 @@ async function main() {
         : {}),
       ...(officialUpiId ? { upiId: officialUpiId } : {}),
       ...(officialUpiName ? { upiAccountName: officialUpiName } : {}),
+      sheetsSpreadsheetId: defaultSheetId,
       paymentInstructions: officialUpiId
         ? `Scan the official UPI QR code (Payee: ${officialUpiName || "Organizer"} • UPI ID: ${officialUpiId}) using GPay, PhonePe, Paytm, or BHIM. Pay the exact registration fee shown above, then upload the payment screenshot and 12-digit UTR number for manual verification by TECH TITANS.`
         : "Scan the organizer's official UPI QR code using GPay, PhonePe, Paytm, or BHIM. Enter the exact registration fee displayed, complete the transfer, and upload your screenshot plus the 12-digit UTR number below for manual verification.",
@@ -141,6 +143,7 @@ async function main() {
       officialQrMimeType: qrMimeType,
       officialQrSha256: qrSha256,
       officialQrUpdatedAt: qrUpdatedAt,
+      sheetsSpreadsheetId: defaultSheetId,
       paymentInstructions: officialUpiId
         ? `Scan the official UPI QR code (Payee: ${officialUpiName || "Organizer"} • UPI ID: ${officialUpiId}) using GPay, PhonePe, Paytm, or BHIM. Pay the exact registration fee shown above, then upload the payment screenshot and 12-digit UTR number for manual verification by TECH TITANS.`
         : "Scan the organizer's official UPI QR code using GPay, PhonePe, Paytm, or BHIM. Enter the exact registration fee displayed, complete the transfer, and upload your screenshot plus the 12-digit UTR number below for manual verification.",
