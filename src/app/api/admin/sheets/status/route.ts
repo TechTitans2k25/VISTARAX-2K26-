@@ -11,12 +11,12 @@ export async function GET() {
 
   const settings = await prisma.eventSettings.findUnique({
     where: { id: "main" },
-    select: { sheetsLastSyncAt: true, sheetsSpreadsheetId: true },
+    select: { sheetsLastSyncAt: true },
   });
 
   return NextResponse.json({
     ...getGoogleSheetsStatus(),
     lastSyncAt: settings?.sheetsLastSyncAt?.toISOString() ?? null,
-    spreadsheetId: settings?.sheetsSpreadsheetId || process.env.GOOGLE_SHEETS_SPREADSHEET_ID || null,
+    spreadsheetId: process.env.GOOGLE_SHEETS_SPREADSHEET_ID || null,
   });
 }

@@ -1,3 +1,4 @@
+import { readJson, assertSameOrigin } from "@/lib/security";
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -18,11 +19,13 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const originErr = assertSameOrigin(req);
+  if (originErr) return originErr;
   const auth = await requireApiAdmin();
   if (auth.error) return auth.error;
 
   try {
-    const body = await req.json();
+    const body = await readJson(req);
     const parsed = trackSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid track data." }, { status: 400 });

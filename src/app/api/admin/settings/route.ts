@@ -1,3 +1,5 @@
+import { allowedPayee } from "@/lib/payee";
+import { readJson, assertSameOrigin } from "@/lib/security";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApiAdmin } from "@/lib/auth";
@@ -23,11 +25,13 @@ export async function GET() {
 }
 
 export async function PATCH(req: NextRequest) {
+  const originErr = assertSameOrigin(req);
+  if (originErr) return originErr;
   const auth = await requireApiAdmin();
   if (auth.error) return auth.error;
 
   try {
-    const body = await req.json();
+    const body = await readJson(req);
     const parsed = eventSettingsUpdateSchema.partial().safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
@@ -37,7 +41,17 @@ export async function PATCH(req: NextRequest) {
     }
 
     const data = { ...parsed.data };
-    if (data.minTeamSize !== undefined && data.maxTeamSize !== undefined && data.minTeamSize > data.maxTeamSize) {
+    const current = await prisma.eventSettings.findUniqueOrThrow({ where: { id: "main" } });
+    const merged = { ...current, ...data };
+    if (process.env.NODE_ENV === "production" && !allowedPayee(merged)) {
+      return NextResponse.json({ error: "Recipient must match the deployment's approved UPI ID and name." }, { status: 400 });
+    }
+    if (merged.currency !== "INR" || Math.min(merged.individualFee,
+        merged.feeMode === "PER_PERSON" ? merged.teamFeePerMember : merged.teamFeeFlat) <= 0 ||
+        !Number.isFinite(Date.parse(merged.registrationDeadlineIso))) {
+      return NextResponse.json({ error: "Check the deadline and positive INR fees." }, { status: 400 });
+    }
+    if (merged.minTeamSize > merged.maxTeamSize) {
       return NextResponse.json(
         { error: "Minimum team size cannot exceed maximum team size." },
         { status: 400 }
@@ -71,7 +85,7 @@ export async function PATCH(req: NextRequest) {
       },
     });
   } catch (err) {
-    console.error("Settings PATCH error:", err);
+    console.error("Settings PATCH error.");
     return NextResponse.json({ error: "Unable to save event settings." }, { status: 500 });
   }
 }

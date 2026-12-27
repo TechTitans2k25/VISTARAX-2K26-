@@ -1,71 +1,67 @@
-# VISTARAX 2K26 — 24-Hour Hackathon Registration Platform
+# VISTARAX 2K26
 
-Organized by **TECH TITANS**, **Department of Information Technology**, **Dhanalakshmi Srinivasan University (School of Engineering & Technology)**.
+TECH TITANS · Department of Information Technology · Dhanalakshmi Srinivasan University
 
-A fast, mobile-first, multi-theme 3D hackathon registration website with **Google Sheets backend sync**, **official UPI QR payment verification**, **hardened transaction security**, and full **Participant & Admin Dashboards**.
+This is a Next.js server with Prisma and a private SQLite database. Google Sheets receives a one-way copy. Changing a cell cannot approve a payment. The existing UPI QR workflow requires an organizer to check the receiving bank account. This project has no bank API or automatic confirmation emails.
 
----
+**Keep registration closed until you have verified the real payee, storage, fees and Google integration.** New databases start closed. The initial pricing remains ₹200 solo or ₹600 per team. Check these values with the college before opening.
 
-## Quick Run (1 Minute After Cloning from GitHub)
+## Local preview on Windows, macOS or Linux
 
-```bash
-git clone <YOUR_GITHUB_REPO_URL>
-cd <REPO_FOLDER>
-cp .env.example .env      # Fill SESSION_SECRET, SEED_ADMIN_PASSWORD, OFFICIAL_UPI_ID, & optional Google Sheets vars
-npm install --legacy-peer-deps
-npm run db:setup          # Generates Prisma client, pushes SQLite schema, seeds VISTARAX 2K26
-npm run dev
+Use Node.js 24 with npm and Git. Start in the project folder.
+
+1. Run `npm run init:local` to make a private .env with independent random secrets and a random admin password. It refuses to overwrite an existing .env.
+2. Set SEED_ADMIN_EMAIL in .env. Keep the generated SEED_ADMIN_PASSWORD in a password manager. Use a separate development database. Never commit .env.
+3. Run `npm run quickstart` and open http://localhost:3000/login. Sign in with the seed account. The event settings tab controls registration. For a local simulation use only synthetic participants and a nonpayment test image. With both Turnstile variables empty, development skips the challenge. Never expose the dev server to the public.
+
+Run the checks from a fresh checkout with no real secrets, .env files or data.
+
+```sh
+npm ci --legacy-peer-deps
+npm run build
+npm run typecheck
+npm test
+npm audit
 ```
 
-Or using Docker:
-```bash
-docker compose up --build
-```
+The tests start the production build on loopback with a disposable database, synthetic images and simulated external providers. They also execute Code.gs against a local simulator. They do not test real Google permissions, bank credits or live Turnstile keys.
 
-Open `http://localhost:3000`.
+## Updating an existing installation
 
----
+1. Pause new registrations, stop writes and back up the database, SQLite sidecars, private storage, the Google Sheet and deployment settings. Test restoration to a separate location. Keep the backups encrypted and restricted.
+2. Preserve the exact storage paths and DATABASE_URL. A relative SQLite path is resolved from the Prisma schema directory. The new Compose configuration uses a named volume. Existing bind mounts will not automatically move into that volume. Migrate the old database, QR and receipts first or retain the old mounts. Never use an empty database against a populated Sheet.
+3. On a staging copy, install from the lockfile, run `npx prisma generate` and `npm run db:push` to add the Session table and update defaults. Stop if Prisma reports data loss. Do not reset or force a migration. Check record counts. Repeat on the backed-up installation while offline. The old Supabase example is incompatible with this schema.
+4. Replace all old example credentials and secrets. Review existing admin and tester accounts. Seeding preserves existing passwords and settings. To change a password offline, set SEED_ADMIN_EMAIL to the existing organizer and SEED_ADMIN_PASSWORD to a new random value. Run `node --env-file-if-exists=.env scripts/rotate-admin.mjs` for each authorized administrator. Remove the bootstrap password from runtime configuration afterwards. The previous cookies expire on upgrade.
+5. Set the new production variables and replace the Apps Script deployment as described below. Recheck existing payment approvals against the receiving account. Resolve pending registrations with an old or missing payee snapshot individually. Never tell them to pay twice.
+6. In case of failure, close registration and preserve any new payments. Restore the matched database, uploads and app backup offline and reconcile changes before reopening. Do not reactivate unsigned endpoints.
 
-## Key Upgrades Included
+## Configure the private Google Sheet
 
-1. **VISTARAX 2K26 Official Event Data**:
-   - Proposal letter mission, vision, organizer branding (`DSU • Dept. of IT • TECH TITANS`), and **6 evaluation criteria** (*Innovation, Technical Implementation, Functionality, Feasibility, Impact, Presentation*).
-   - Complete **24-hour poster agenda** (`11:00 AM` → `11:30 AM`) with mobile-friendly horizontal phase filter chips.
-2. **4 Switchable Themes** (persisted in `localStorage`, zero flash):
-   - **DSU Magenta** (inspired by the official poster), **Cyber Void**, **Matrix Bio**, and **Solar Daylight** (light theme).
-   - 3D Hero Quantum Core dynamically reacts to the selected theme colors!
-3. **Ultra-Fast CSS 3D Loading Screen**:
-   - Lightweight GPU-accelerated CSS 3D gyroscopic cube loader (< 3 KB, zero WebGL delay, runs once per session, tap anywhere to skip).
-4. **Mobile-First Experience**:
-   - Sticky **Mobile Bottom Action Dock** (`Home`, `Tracks`, `Register`, `Agenda`, `Theme`).
-   - One-tap **Open in UPI App (GPay / PhonePe / Paytm)** deep-link on mobile payments pre-filled with the exact server-computed fee and official UPI ID.
-5. **Google Sheets Live Backend Sync** (non-blocking — zero slowdown!):
-   - **Option A (Recommended, 2-min setup):** Deploy `google-sheets/Code.gs` as a Google Apps Script Web App, paste the URL + secret into `.env` (`GOOGLE_APPS_SCRIPT_WEBHOOK_URL` & `GOOGLE_SHEETS_WEBHOOK_SECRET`).
-   - **Option B:** Direct Google Sheets API v4 via Service Account JWT (`GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY`).
-   - Every new registration, payment proof upload, and admin approval/rejection auto-syncs asynchronously to your Google Sheet, plus a one-click **Sync All to Google Sheets** button inside **Admin → Event & QR Settings**.
-6. **Hardened Security for QR & Payments**:
-   - **SHA-256 QR Tamper Detection**: `/api/settings/qr` verifies the cryptographic SHA-256 hash of the official QR file before serving it; blocks serving immediately if modified on disk.
-   - **Duplicate Payment Screenshot Fraud Prevention**: SHA-256 hashing rejects reusing the exact same payment screenshot across different registrations.
-   - **Unique UTR Enforcement & Manual-Only Verification**: Uploading a screenshot NEVER auto-approves payment.
-   - **Rate Limiting & Brute-Force Protection**: Sliding-window limits on login, registration, and payment proof uploads; failed admin logins are written to `AuditLog`.
-   - **CSRF / Same-Origin Checks** on state-changing routes + strict **Content-Security-Policy (CSP)** headers.
-   - **Private Storage Outside `public/`**: Payment screenshots and QR image are never publicly listable.
-   - **Secrets Stay Out of GitHub**: `.env`, `storage/`, and `prisma/*.db` are strictly gitignored.
+Use a dedicated spreadsheet. Keep General access **Restricted**, disable public publishing and review editors. An editor of a bound script may read its properties. Only trusted organizers should edit it. Rotate any keys that may have been shared previously. The old repo included a sheet identifier. Removing it from new source does not remove it from Git history or change Google permissions.
 
----
+1. Back up existing data. The app owns columns A through W in the Registrations tab. Sync All replaces rows in those columns with the database snapshot. Keep manual notes elsewhere.
+2. In Extensions → Apps Script, replace the webhook with [Code.gs](google-sheets/Code.gs). Under Project Settings → Script properties set WEBHOOK_SECRET to the private 64-hex GOOGLE_SHEETS_WEBHOOK_SECRET and SPREADSHEET_ID to the matching GOOGLE_SHEETS_SPREADSHEET_ID.
+3. Deploy a new web app version as the owner with anonymous access to the signed endpoint if your organization permits it. Restrict spreadsheet access independently. Archive previous web app deployments. Put the resulting https://script.google.com/macros/s/.../exec URL in GOOGLE_APPS_SCRIPT_WEBHOOK_URL. Save these values only in private configuration.
+4. For organizations that disallow this deployment, leave the webhook URL empty. Enable Sheets API, create the Registrations tab, share only this spreadsheet with the service account, and set GOOGLE_SERVICE_ACCOUNT_EMAIL, GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY and GOOGLE_SHEETS_SPREADSHEET_ID. Use a dedicated account. Archive the old webhook.
+5. Test with a staging sheet and one synthetic registration. Check the reference including any leading zero, payment state, row count and access from a signed-out browser. Open Admin → Event & QR Settings → Sync All only after confirming the target and database. Background sync is best effort. After network errors, restarts or quota failures, reconcile the database with the Sheet and run Sync All. Private screenshots and internal notes stay off the Sheet.
 
-## Security Reminder Before Going Live Publicly
-- Configure your **Admin** and **Tester** credentials strictly inside `.env` (never commit `.env` to GitHub!).
-- For public production hosting, use **strong unique passwords** and a randomly generated 64-hex `SESSION_SECRET`.
-- Upload your official UPI QR image inside **Admin Dashboard → Event & QR Settings** (or copy it locally to `storage/qr/official-vistarax-qr.jpg` and set `OFFICIAL_UPI_ID` / `OFFICIAL_UPI_NAME` in `.env` before running `npm run db:seed`).
-- Update the placeholder hall name, exact dates, prize cash amounts, and registration fee in **Admin Dashboard → Event & QR Settings**.
+## Production server
 
----
+Use one persistent Node.js 24 process on an encrypted disk behind an HTTPS reverse proxy. GitHub Pages cannot run the API. Ephemeral or multi-instance hosting requires a shared database, private object storage and shared rate limiting first. Never run this build on a public development server.
 
-## Stack
-- Next.js 15 (App Router) + React 19 + TypeScript
-- Tailwind CSS v4 (CSS Variable Multi-Theme Engine)
-- Three.js / React Three Fiber + Framer Motion + Lucide Icons + Recharts
-- Prisma ORM (SQLite local zero-config; swap to PostgreSQL via `supabase/schema.sql`)
-- Google Sheets Sync (Apps Script Webhook & Google Sheets API v4)
-- ExcelJS (`.xlsx`) & Formula-Safe CSV Export
+- Set APP_ORIGIN to the exact public HTTPS origin without a trailing slash. Redirect other hostnames to that one. Generate fresh keys with `npm run init:local` in a clean private directory containing .env.example. Use separate development and production values. Never supply secrets through NEXT_PUBLIC variables.
+- Set PRIVATE_STORAGE_DIR outside the public tree and DATABASE_URL to a durable SQLite file. Protect both with service-user permissions. Use a real SUPPORT_EMAIL and a separate admin login.
+- Restrict the Cloudflare Turnstile widget to the event hostname. Set TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY. Tokens are checked server-side for the register action and hostname. Use production keys.
+- Check the college-approved QR in a real UPI app **without sending funds**. Confirm the exact receiving ID and name with the organizer independently. Use a static QR without a fixed amount. Set OFFICIAL_UPI_ID and OFFICIAL_UPI_NAME. On Windows run `(Get-FileHash .\\official.png -Algorithm SHA256).Hash` on the approved file. On Linux use `sha256sum official.png`. Put the 64-character result in OFFICIAL_QR_SHA256. The fingerprint checks for file changes and cannot identify the owner of a bank account.
+- Configure the proxy to overwrite X-Real-IP with the actual client IP, block direct access to port 3000 and cap requests at 6 MiB. Only then set TRUST_PROXY=true. Otherwise all visitors share one rate limit. Use edge limits too. Avoid logging sensitive paths, cookies or request bodies. Limit admin access at the proxy using an additional identity check or a private network.
+- Run `npm run preflight`. This checks the shape of the settings only. On a fresh database run `npm run db:setup` once. Build with `npm run build`, then use `npm start -- --hostname 127.0.0.1` behind the proxy. Remove the seed password from runtime after setup. Keep system clocks synchronized.
+- Alternatively, for a **fresh** Docker Compose server use `docker compose build`, `docker compose run --rm vistarax npm run db:setup` and `docker compose up -d`. The persistent volume is mounted at /data. Back it up. Never remove it during deployment. Configure the host HTTPS proxy separately.
+
+## Before accepting money
+
+1. Sign in as organizer, upload the exact approved image and check the recipient again on another phone. Review the fee mode, deadlines, track capacity, team sizes, support phone, venue and policies. A missing or mismatched QR blocks production registration.
+2. Use staging to prove registration, receipt submission, rejection, corrected submission, approval, logout and Sheets synchronization. Test a restart and restore. Check mobile Turnstile. Then open registration in Admin.
+3. Ask for a cropped receipt and the 12-digit UPI bank reference. Compare amount, recipient, date, successful credit and reference against the **receiving account**, including any duplicate claim. Type the credited reference and amount into the review form. Approve only after independent reconciliation. A screenshot or matching typed values alone cannot prove settlement. A rejected reference stays reserved until corrected. Escalate disputed references to the organizer.
+4. Check entry against the live confirmed record and ID. A printed pass alone is insufficient. Monitor storage, rate limits, audit logs and Sheet sync. Agree a retention period with the college and delete unneeded copies including exports, receipts and backups according to that policy. There is no automatic purge.
+
+External references include [Cloudflare validation](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/), [Google Apps Script web apps](https://developers.google.com/apps-script/guides/web) and [Apps Script signing](https://developers.google.com/apps-script/reference/utilities/utilities).

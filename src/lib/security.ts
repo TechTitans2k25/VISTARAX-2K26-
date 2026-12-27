@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { NextRequest, NextResponse } from "next/server";
 
 interface Bucket {
@@ -15,18 +16,11 @@ if (!globalForRateLimit.__vistaraxRateBuckets) {
 }
 
 export function getClientIp(req: NextRequest): string {
-  const xff = req.headers.get("x-forwarded-for");
-  if (xff) {
-    const first = xff.split(",")[0]?.trim();
-    if (first) return first;
-  }
-  return req.headers.get("x-real-ip") || "local";
+  // Only trust a reverse proxy that overwrites this header and isolates the origin.
+  const ip = req.headers.get("x-real-ip") || "";
+  return process.env.TRUST_PROXY === "true" && isIP(ip) ? ip : "shared";
 }
 
-/**
- * Lightweight in-memory sliding-window rate limiter.
- * Zero latency impact; protects login, registration, and payment proof routes from abuse.
- */
 export function checkRateLimit(
   key: string,
   maxRequests: number,
@@ -41,6 +35,7 @@ export function checkRateLimit(
   }
 
   const existing = buckets.get(key);
+  if (!existing && buckets.size >= 5000) return { allowed: false, retryAfterSec: 60 };
   if (!existing || existing.resetAt <= now) {
     buckets.set(key, { count: 1, resetAt: now + windowMs });
     return { allowed: true, retryAfterSec: 0 };
@@ -67,27 +62,51 @@ export function rateLimitResponse(retryAfterSec: number): NextResponse {
   );
 }
 
-/**
- * CSRF defense: ensure state-changing requests originate from the same host
- * when an Origin header is supplied by browsers.
- */
 export function assertSameOrigin(req: NextRequest): NextResponse | null {
   const origin = req.headers.get("origin");
-  if (!origin) return null; // Non-browser API clients (curl/tests)
-
-  try {
-    const originHost = new URL(origin).host.toLowerCase();
-    const hostHeader = (req.headers.get("x-forwarded-host") || req.headers.get("host") || "").toLowerCase();
-    if (hostHeader && originHost !== hostHeader) {
-      return NextResponse.json(
-        { error: "Cross-origin request blocked for security." },
-        { status: 403 }
-      );
-    }
-  } catch {
-    return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+  const expected = process.env.APP_ORIGIN ||
+    (process.env.NODE_ENV !== "production" ? "http://" + req.headers.get("host") : "");
+  if (!origin || origin !== expected || req.headers.get("sec-fetch-site") === "cross-site") {
+    return NextResponse.json({ error: "Request origin rejected." }, { status: 403 });
   }
   return null;
+}
+
+// Bound the stream itself, including chunked requests without Content-Length.
+async function boundedBody(req: NextRequest, limit: number) {
+  if (!req.body || Number(req.headers.get("content-length")) > limit) return null;
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks);
+}
+
+export async function readJson(req: NextRequest, limit = 32768): Promise<unknown> {
+  if (req.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json") return null;
+  try {
+    const body = await boundedBody(req, limit);
+    return body ? JSON.parse(body.toString("utf8")) : null;
+  } catch { return null; }
+}
+
+export async function readUpload(req: NextRequest, limit: number) {
+  const type = req.headers.get("content-type") || "";
+  if (!type.startsWith("multipart/form-data;")) return null;
+  try {
+    const bytes = await boundedBody(req, limit + 16384);
+    if (!bytes) return null;
+    return await new Response(new Uint8Array(bytes), { headers: { "Content-Type": type } }).formData();
+  } catch { return null; }
 }
 
 /**

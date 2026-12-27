@@ -2,9 +2,7 @@ generator client {
   provider = "prisma-client-js"
 }
 
-// Local zero-config SQLite database.
-// To deploy on Supabase / PostgreSQL: change provider to "postgresql" and set DATABASE_URL in .env.
-// See supabase/schema.sql for the production PostgreSQL DDL + Row Level Security policies.
+// Use one persistent local SQLite volume. The historical Supabase SQL is incompatible.
 datasource db {
   provider = "sqlite"
   url      = env("DATABASE_URL")
@@ -19,11 +17,22 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  sessions         Session[]
   participant      Participant?
   verifiedPayments Payment[]      @relation("PaymentVerifier")
   uploadedProofs   PaymentProof[] @relation("ProofUploader")
   announcements    Announcement[] @relation("AnnouncementAuthor")
   auditLogs        AuditLog[]     @relation("AuditActor")
+}
+
+model Session {
+  digest    String   @id
+  userId    String
+  expiresAt DateTime
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@index([userId])
 }
 
 model Participant {
@@ -255,7 +264,7 @@ model EventSettings {
   venueAddress            String    @default("School of Engineering & Technology, Dhanalakshmi Srinivasan University, Dept. of Information Technology")
   durationLabel           String    @default("24 Hours Non-Stop")
   formatLabel             String    @default("On-Campus Team Hackathon")
-  isRegistrationOpen      Boolean   @default(true)
+  isRegistrationOpen      Boolean   @default(false)
   feeMode                 String    @default("FLAT_TEAM") // FLAT_TEAM | PER_PERSON
   individualFee           Int       @default(200)
   teamFeeFlat             Int       @default(600)
@@ -271,7 +280,7 @@ model EventSettings {
   officialQrUpdatedAt     DateTime?
   sheetsSpreadsheetId     String?
   sheetsLastSyncAt        DateTime?
-  paymentInstructions     String    @default("Scan the official UPI QR code (Payee: Sudalai S • sankarank1977-1@okaxis) using GPay, PhonePe, Paytm, or BHIM. Enter the exact registration fee displayed above, complete the payment, then upload the receipt screenshot and 12-digit UTR number below for manual verification by TECH TITANS.")
+  paymentInstructions     String    @default("Verify the recipient and pay the exact registration fee once.")
   supportEmail            String    @default("techtitans@gmail.com")
   supportPhone            String    @default("+91 90000 00000 [Update in Admin]")
   organizationName        String    @default("TECH TITANS • Dept. of Information Technology, DSU School of Engineering & Technology")

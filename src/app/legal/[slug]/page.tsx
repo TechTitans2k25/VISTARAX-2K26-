@@ -29,7 +29,7 @@ export default async function LegalPage({
         },
         {
           heading: "3. Data Sharing & Deletion",
-          body: `We do not sell personal data to third parties. Sponsor visibility is limited to explicit opt-ins or finalist pitch showcases. To request deletion or correction of your record, email ${email}.`,
+          body: `Authorized organizers can export registration details and payment references to a private Google Sheet. Receipts remain on the event server. Cloudflare Turnstile checks submissions for spam. Keep receipts cropped to the transaction and exclude balances, PINs and unrelated details. To request deletion or correction of your record, email ${email}.`,
         },
       ],
     },

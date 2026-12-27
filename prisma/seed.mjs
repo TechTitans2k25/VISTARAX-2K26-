@@ -12,32 +12,17 @@ function hashPassword(password) {
 }
 
 async function main() {
-  const adminEmail = (process.env.SEED_ADMIN_EMAIL || "admin@vistarax.local").toLowerCase();
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD || crypto.randomBytes(18).toString("base64url");
+  const adminEmail = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase();
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD;
   const adminName = process.env.SEED_ADMIN_NAME || "TECH TITANS Admin";
-
-  const testerEmail = (process.env.SEED_TESTER_EMAIL || "tester@vistarax.local").toLowerCase();
-  const testerPassword = process.env.SEED_TESTER_PASSWORD || crypto.randomBytes(18).toString("base64url");
-  const testerName = process.env.SEED_TESTER_NAME || "VISTARAX Participant Tester";
-
-  if (!process.env.SEED_ADMIN_PASSWORD) {
-    console.warn("[seed] SEED_ADMIN_PASSWORD not set in .env — generated ephemeral password:", adminPassword);
+  if (!adminEmail || !/^\S+@\S+\.\S+$/.test(adminEmail) || !adminPassword ||
+      adminPassword.length < 16 || adminPassword.length > 100) {
+    throw new Error("Set SEED_ADMIN_EMAIL and a unique 16–100 character SEED_ADMIN_PASSWORD.");
   }
-
-  // 1. Upsert Admin Account (removes old obsolete demo admin if present)
-  const admin = await prisma.user.upsert({
-    where: { email: adminEmail },
-    update: {
-      fullName: adminName,
-      role: "ADMIN",
-      ...(process.env.SEED_ADMIN_PASSWORD ? { passwordHash: hashPassword(adminPassword) } : {}),
-    },
-    create: {
-      email: adminEmail,
-      fullName: adminName,
-      passwordHash: hashPassword(adminPassword),
-      role: "ADMIN",
-    },
+  const existing = await prisma.user.findUnique({ where: { email: adminEmail } });
+  if (existing && existing.role !== "ADMIN") throw new Error("Refusing to promote a participant.");
+  const admin = existing || await prisma.user.create({
+    data: { email: adminEmail, fullName: adminName, passwordHash: hashPassword(adminPassword), role: "ADMIN" },
   });
 
   // Check if the organizer's official QR file exists in private storage
@@ -58,56 +43,12 @@ async function main() {
 
   const officialUpiId = process.env.OFFICIAL_UPI_ID || null;
   const officialUpiName = process.env.OFFICIAL_UPI_NAME || null;
-  const defaultSheetId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID || "1IlSOj35WRpj1Y9TK7fHKp5JyLWIsXOKH1JaxOWgmSvs";
+  const defaultSheetId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID || null;
 
   // 2. Event Settings (VISTARAX 2K26 — DSU, Dept. of IT, TECH TITANS)
   await prisma.eventSettings.upsert({
     where: { id: "main" },
-    update: {
-      eventName: "VISTARAX 2K26",
-      editionLabel: "DSU • DEPT OF IT • TECH TITANS",
-      tagline: "CODE. CREATE. CONQUER.",
-      heroSubtitle:
-        "A 24-hour flagship hackathon organized by TECH TITANS, Department of Information Technology, Dhanalakshmi Srinivasan University. Identify real-world problems, prototype rapidly, and present functional innovations.",
-      universityName: "Dhanalakshmi Srinivasan University (DSU)",
-      departmentName: "Department of Information Technology",
-      organizerGroupName: "TECH TITANS",
-      evaluationCriteria:
-        "Innovation, Technical Implementation, Functionality, Feasibility, Impact, Presentation",
-      durationLabel: "24 Hours Non-Stop",
-      formatLabel: "On-Campus Team Hackathon",
-      venueName: "DSU School of Engineering & Technology [Update Hall Name]",
-      venueCity: "Samayapuram, Trichy",
-      venueAddress:
-        "School of Engineering & Technology, Department of Information Technology, Dhanalakshmi Srinivasan University",
-      supportEmail: adminEmail,
-      organizationName:
-        "TECH TITANS • Dept. of Information Technology, Dhanalakshmi Srinivasan University (School of Engineering & Technology)",
-      aboutVision:
-        "To enhance students' technical skills, creativity, problem-solving abilities, teamwork, leadership, and industry readiness through hands-on development and rapid prototyping.",
-      aboutMission:
-        "Provide students with a dynamic 24-hour platform to identify real-world problems, explore emerging technologies, strengthen practical knowledge, and compete in a supportive innovation environment.",
-      aboutWhoCanJoin:
-        "Students from engineering and technology disciplines eager to ideate, design, develop, test, and present functional prototypes. Participate individually or as a squad.",
-      statsPrizePool: "Exciting Prizes",
-      statsBuildersTarget: "24 HRS",
-      statsMentorsCount: "4 Phases",
-      statsCollegesCount: "6 Criteria",
-      ...(qrStorageKey
-        ? {
-            officialQrStorageKey: qrStorageKey,
-            officialQrMimeType: qrMimeType,
-            officialQrSha256: qrSha256,
-            officialQrUpdatedAt: qrUpdatedAt,
-          }
-        : {}),
-      ...(officialUpiId ? { upiId: officialUpiId } : {}),
-      ...(officialUpiName ? { upiAccountName: officialUpiName } : {}),
-      sheetsSpreadsheetId: defaultSheetId,
-      paymentInstructions: officialUpiId
-        ? `Scan the official UPI QR code (Payee: ${officialUpiName || "Organizer"} • UPI ID: ${officialUpiId}) using GPay, PhonePe, Paytm, or BHIM. Pay the exact registration fee shown above, then upload the payment screenshot and 12-digit UTR number for manual verification by TECH TITANS.`
-        : "Scan the organizer's official UPI QR code using GPay, PhonePe, Paytm, or BHIM. Enter the exact registration fee displayed, complete the transfer, and upload your screenshot plus the 12-digit UTR number below for manual verification.",
-    },
+    update: {},
     create: {
       id: "main",
       eventName: "VISTARAX 2K26",
@@ -129,7 +70,7 @@ async function main() {
         "School of Engineering & Technology, Department of Information Technology, Dhanalakshmi Srinivasan University",
       durationLabel: "24 Hours Non-Stop",
       formatLabel: "On-Campus Team Hackathon",
-      isRegistrationOpen: true,
+      isRegistrationOpen: false,
       feeMode: "FLAT_TEAM",
       individualFee: 200,
       teamFeeFlat: 600,
@@ -147,7 +88,7 @@ async function main() {
       paymentInstructions: officialUpiId
         ? `Scan the official UPI QR code (Payee: ${officialUpiName || "Organizer"} • UPI ID: ${officialUpiId}) using GPay, PhonePe, Paytm, or BHIM. Pay the exact registration fee shown above, then upload the payment screenshot and 12-digit UTR number for manual verification by TECH TITANS.`
         : "Scan the organizer's official UPI QR code using GPay, PhonePe, Paytm, or BHIM. Enter the exact registration fee displayed, complete the transfer, and upload your screenshot plus the 12-digit UTR number below for manual verification.",
-      supportEmail: adminEmail,
+      supportEmail: process.env.SUPPORT_EMAIL || "techtitans@gmail.com",
       supportPhone: "+91 90000 00000 [Update in Admin]",
       organizationName:
         "TECH TITANS • Dept. of Information Technology, Dhanalakshmi Srinivasan University (School of Engineering & Technology)",
@@ -268,8 +209,7 @@ async function main() {
   }
 
   // 4. Complete Exact 24-Hour Agenda from DSU Poster
-  await prisma.timelineItem.deleteMany({});
-  await prisma.timelineItem.createMany({
+  if (!await prisma.timelineItem.count()) await prisma.timelineItem.createMany({
     data: [
       { phase: "INAUGURATION", title: "Tamil Thai Vazhthu", dateLabel: "11:00 AM – 11:05 AM", description: "Invocation and formal commencement of VISTARAX 2K26.", iconName: "Sparkles", sortOrder: 1, isHighlight: false },
       { phase: "INAUGURATION", title: "Lighting of the Lamp", dateLabel: "11:05 AM – 11:10 AM", description: "Ceremonial lighting by dignitaries and Department of IT faculty.", iconName: "Zap", sortOrder: 2, isHighlight: false },
@@ -330,8 +270,7 @@ async function main() {
   }
 
   // 7. FAQs
-  await prisma.faqItem.deleteMany({});
-  await prisma.faqItem.createMany({
+  if (!await prisma.faqItem.count()) await prisma.faqItem.createMany({
     data: [
       { category: "Eligibility", question: "Who can participate in VISTARAX 2K26?", answer: "Students interested in software development, AI, design, cybersecurity, and problem solving can participate as solo innovators or in teams of 2 to 4 members.", sortOrder: 1 },
       { category: "Format", question: "How long is the hackathon?", answer: "VISTARAX 2K26 is a 24-hour non-stop on-campus hackathon running from 11:00 AM through 11:30 AM the next day, across 4 evaluated development phases.", sortOrder: 2 },
@@ -361,88 +300,12 @@ async function main() {
     });
   }
 
-  // 9. Upsert Requested Tester Participant Account with Live Sample Registration
-  const firstTrack = await prisma.hackathonTrack.findUnique({ where: { slug: "artificial-intelligence" } });
-  const testerUser = await prisma.user.upsert({
-    where: { email: testerEmail },
-    update: {
-      fullName: testerName,
-      role: "PARTICIPANT",
-      ...(process.env.SEED_TESTER_PASSWORD ? { passwordHash: hashPassword(testerPassword) } : {}),
-    },
-    create: {
-      email: testerEmail,
-      fullName: testerName,
-      passwordHash: hashPassword(testerPassword),
-      role: "PARTICIPANT",
-    },
-  });
-
-  const existingTesterPart = await prisma.participant.findUnique({ where: { userId: testerUser.id } });
-  if (!existingTesterPart && firstTrack) {
-    const p = await prisma.participant.create({
-      data: {
-        userId: testerUser.id,
-        fullName: testerName,
-        email: testerEmail,
-        mobile: "9876543210",
-        college: "Dhanalakshmi Srinivasan University",
-        department: "Information Technology",
-        yearOfStudy: "3rd Year",
-        city: "Trichy",
-        country: "India",
-      },
-    });
-    const reg = await prisma.registration.create({
-      data: {
-        registrationCode: "VX26-TEST01",
-        participantId: p.id,
-        participationType: "TEAM",
-        trackId: firstTrack.id,
-        status: "REGISTERED",
-        teamNameSnapshot: "Vistarax Testers",
-        teamSize: 2,
-        totalFee: 600,
-        currency: "INR",
-        agreedTerms: true,
-      },
-    });
-    await prisma.team.create({
-      data: {
-        name: "Vistarax Testers",
-        size: 2,
-        leaderId: p.id,
-        registrationId: reg.id,
-        members: {
-          create: [
-            { fullName: testerName, email: testerEmail, isLeader: true, roleLabel: "Team Leader" },
-            { fullName: "Demo Teammate", email: "teammate@vistarax.demo", isLeader: false, roleLabel: "Developer" },
-          ],
-        },
-      },
-    });
-    await prisma.payment.create({
-      data: {
-        registrationId: reg.id,
-        amountExpected: 600,
-        currency: "INR",
-        upiIdSnapshot: officialUpiId,
-        status: "PENDING_PAYMENT",
-      },
-    });
-  }
-
-  console.log("VISTARAX 2K26 seed complete!");
-  console.log(`Admin account ready: ${adminEmail}`);
-  console.log(`Tester participant ready: ${testerEmail}`);
-  console.log(`Official QR linked: ${Boolean(qrStorageKey)}`);
+  console.log("VISTARAX seed complete. Existing passwords and settings preserved.");
 }
 
 main()
-  .catch((e) => {
-    console.error(e);
-    process.exit(1);
+  .catch(() => {
+    console.error("Seed failed. Check admin configuration, schema, file permissions and email conflicts.");
+    process.exitCode = 1;
   })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+  .finally(() => prisma.$disconnect());

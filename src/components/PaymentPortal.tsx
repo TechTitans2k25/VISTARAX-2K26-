@@ -71,7 +71,6 @@ export function PaymentPortal({ code }: { code: string }) {
   const [submittedMsg, setSubmittedMsg] = useState<string | null>(null);
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [copiedId, setCopiedId] = useState(false);
-  const [sessionSeconds, setSessionSeconds] = useState(15 * 60);
 
   async function loadData() {
     setLoading(true);
@@ -103,10 +102,6 @@ export function PaymentPortal({ code }: { code: string }) {
 
   useEffect(() => {
     loadData();
-    const timer = setInterval(() => {
-      setSessionSeconds((s) => (s > 0 ? s - 1 : 0));
-    }, 1000);
-    return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);
 
@@ -143,8 +138,8 @@ export function PaymentPortal({ code }: { code: string }) {
       setSubmitError("Please upload your payment screenshot or transaction receipt.");
       return;
     }
-    if (utrNumber.trim().length < 10) {
-      setSubmitError("Enter a valid UPI Transaction ID / UTR number (10–24 characters).");
+    if (!/^\d{12}$/.test(utrNumber.trim())) {
+      setSubmitError("Enter the 12-digit UPI reference (UTR).");
       return;
     }
     setSubmitting(true);
@@ -171,8 +166,6 @@ export function PaymentPortal({ code }: { code: string }) {
     }
   }
 
-  const mm = String(Math.floor(sessionSeconds / 60)).padStart(2, "0");
-  const ss = String(sessionSeconds % 60).padStart(2, "0");
 
   if (loading) {
     return (
@@ -214,7 +207,8 @@ export function PaymentPortal({ code }: { code: string }) {
     PAYMENT_STATUS_META[payment?.status || "PENDING_PAYMENT"] || PAYMENT_STATUS_META.PENDING_PAYMENT!;
   const qrSrc = `/api/settings/qr?t=${encodeURIComponent(paymentConfig?.officialQrUpdatedAt || "1")}`;
   const isApproved = payment?.status === "PAYMENT_APPROVED";
-  const showUploadForm = !isApproved && !submittedMsg;
+  const showUploadForm = !!payment && ["PENDING_PAYMENT", "PAYMENT_REJECTED"].includes(payment.status)
+    && registration.status !== "CANCELLED" && !submittedMsg;
 
   return (
     <div className="relative min-h-screen overflow-x-hidden bg-[#04050a] pb-20">
@@ -269,7 +263,7 @@ export function PaymentPortal({ code }: { code: string }) {
                   href={`/confirmation/${encodeURIComponent(registration.registrationCode)}`}
                   className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-semibold text-white hover:bg-white/15"
                 >
-                  <FileText className="h-4 w-4" /> Confirmation Pass
+                  <FileText className="h-4 w-4" /> Registration Status
                 </Link>
                 <Link
                   href="/dashboard"
@@ -299,10 +293,10 @@ export function PaymentPortal({ code }: { code: string }) {
             <div className="glass-panel-strong rounded-3xl p-6">
               <div className="flex items-center justify-between">
                 <span className="font-mono text-xs uppercase tracking-[0.2em] text-cyan-300">
-                  Amount Payable
+                  Registration fee
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/5 px-2.5 py-1 font-mono text-[11px] text-amber-300">
-                  <Clock className="h-3.5 w-3.5" /> Session {mm}:{ss}
+                  <Clock className="h-3.5 w-3.5" /> Manual review
                 </span>
               </div>
               <div className="mt-2 font-display text-4xl font-bold text-white">
@@ -315,6 +309,7 @@ export function PaymentPortal({ code }: { code: string }) {
                 • {registration.track.title}
               </p>
 
+              {!showUploadForm ? <p className="mt-5 text-sm text-cyan-200">Do not pay again. Check the status in your dashboard.</p> : <>
               {/* Official QR Display — NEVER shows a fake scannable QR */}
               <div className="mt-6 rounded-2xl border border-white/10 bg-[#060914] p-5 text-center">
                 {paymentConfig?.hasOfficialQr ? (
@@ -329,7 +324,7 @@ export function PaymentPortal({ code }: { code: string }) {
                     <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-300">
                       <ShieldCheck className="h-4 w-4" />
                       {paymentConfig.qrIntegrityVerified
-                        ? "SHA-256 tamper-protected official UPI QR"
+                        ? "Verify the recipient in your UPI app"
                         : "Official organizer-verified UPI QR code"}
                     </p>
                     <div className="mt-4 flex flex-col gap-2">
@@ -356,7 +351,7 @@ export function PaymentPortal({ code }: { code: string }) {
                       <ShieldAlert className="h-8 w-8" />
                     </div>
                     <h3 className="mt-4 font-display text-lg font-bold text-white">
-                      Official QR Code Not Yet Uploaded
+                      Payments temporarily unavailable
                     </h3>
                     <p className="mt-2 max-w-xs text-xs leading-relaxed text-amber-200/85">
                       For participant safety, we never display fake or placeholder payment QR codes. The event administrator must upload the real official UPI QR code inside{" "}
@@ -396,7 +391,7 @@ export function PaymentPortal({ code }: { code: string }) {
                   Payment Instructions
                 </h4>
                 <p>{paymentConfig?.paymentInstructions}</p>
-              </div>
+              </div></>}
             </div>
           </div>
 
@@ -406,7 +401,7 @@ export function PaymentPortal({ code }: { code: string }) {
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
                 <div>
                   <h2 className="font-display text-2xl font-bold text-white">
-                    {isApproved ? "Payment Verified & Confirmed" : "Submit Payment Proof"}
+                    {isApproved ? "Payment Verified & Confirmed" : showUploadForm ? "Submit Payment Proof" : "Payment Status"}
                   </h2>
                   <p className="mt-1 text-xs text-slate-400">
                     {statusMeta.description}
@@ -431,7 +426,7 @@ export function PaymentPortal({ code }: { code: string }) {
                       href={`/confirmation/${encodeURIComponent(registration.registrationCode)}`}
                       className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 to-violet-500 px-6 py-3 text-sm font-bold text-slate-950"
                     >
-                      <FileText className="h-4 w-4" /> View & Download Confirmation Pass
+                      <FileText className="h-4 w-4" /> View & Download Registration Status
                     </Link>
                     <Link
                       href="/dashboard"
@@ -490,7 +485,7 @@ export function PaymentPortal({ code }: { code: string }) {
                       <div className="grid gap-4 sm:grid-cols-2">
                         <div>
                           <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-300">
-                            2. UPI Transaction ID / UTR Number *
+                            2. 12-digit UPI reference (UTR) *
                           </label>
                           <input
                             className="cyber-input font-mono uppercase"

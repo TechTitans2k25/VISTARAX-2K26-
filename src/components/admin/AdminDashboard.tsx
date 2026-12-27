@@ -101,6 +101,7 @@ interface AdminReg {
   payment: {
     id: string;
     amountExpected: number;
+    updatedAt: string;
     amountPaid: number | null;
     utrNumber: string | null;
     status: string;
@@ -131,7 +132,9 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
   const [selected, setSelected] = useState<AdminReg | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [adminNotes, setAdminNotes] = useState("");
-  const [regStatusOverride, setRegStatusOverride] = useState("");
+  const [bankUtr, setBankUtr] = useState("");
+  const [bankAmount, setBankAmount] = useState("");
+  const reviewOpen = !!selected?.payment && ["PAYMENT_SUBMITTED", "VERIFICATION_IN_PROGRESS"].includes(selected.payment.status);
   const [reviewing, setReviewing] = useState(false);
   const [reviewMsg, setReviewMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -202,7 +205,8 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
           action,
           rejectionReason: rejectReason,
           adminNotes,
-          registrationStatus: regStatusOverride || undefined,
+          paymentVersion: selected.payment?.updatedAt,
+          ...(action === "APPROVE" ? { bankUtr, bankAmount: Number(bankAmount) } : {}),
         }),
       });
       const json = await res.json();
@@ -516,7 +520,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                                 setSelected(r);
                                 setRejectReason(r.payment?.rejectionReason || "");
                                 setAdminNotes(r.payment?.adminNotes || "");
-                                setRegStatusOverride(r.status);
+                                setBankUtr(""); setBankAmount("");
                                 setReviewMsg(null);
                               }}
                               className="rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-3 py-1.5 font-semibold text-cyan-300 hover:bg-cyan-500/20"
@@ -592,7 +596,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-slate-300">
                   <div>UTR: <strong className="font-mono text-white">{selected.payment?.utrNumber || "—"}</strong></div>
-                  <div>Amount Paid: <strong className="font-mono text-white">{selected.payment?.amountPaid ?? "—"}</strong></div>
+                  <div>Reported amount: <strong className="font-mono text-white">{selected.payment?.amountPaid ?? "—"}</strong></div>
                 </div>
 
                 {selected.payment?.proofs && selected.payment.proofs.length > 0 ? (
@@ -627,12 +631,9 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                 )}
 
                 <div>
-                  <label className="mb-1 block text-[11px] text-slate-400">Registration Status Override</label>
-                  <select className="cyber-input py-2 text-xs" value={regStatusOverride} onChange={(e) => setRegStatusOverride(e.target.value)}>
-                    {["REGISTERED", "CONFIRMED", "WAITLISTED", "CANCELLED"].map((st) => (
-                      <option key={st} value={st} className="bg-[#090d18]">{st}</option>
-                    ))}
-                  </select>
+                  <p className="mb-2 text-xs text-amber-200">Before approval, check the credited payment in the receiving account. Enter the reference and amount from the bank record. A screenshot alone cannot confirm payment.</p>
+                  <input aria-label="Credited UPI reference" placeholder="Bank UTR" className="cyber-input py-2 text-xs" disabled={!reviewOpen} value={bankUtr} onChange={e => setBankUtr(e.target.value)} />
+                  <input aria-label="Credited amount" placeholder="Amount credited (INR)" type="number" min="1" className="cyber-input mt-2 py-2 text-xs" disabled={!reviewOpen} value={bankAmount} onChange={e => setBankAmount(e.target.value)} />
                 </div>
 
                 <div>
@@ -648,7 +649,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                 <div className="grid grid-cols-3 gap-2 pt-2">
                   <button
                     type="button"
-                    disabled={reviewing}
+                    disabled={reviewing || !reviewOpen}
                     onClick={() => handleReview("MARK_IN_PROGRESS")}
                     className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-violet-400/40 bg-violet-500/15 py-2.5 font-bold text-violet-200 hover:bg-violet-500/25 disabled:opacity-50"
                   >
@@ -656,7 +657,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                   </button>
                   <button
                     type="button"
-                    disabled={reviewing}
+                    disabled={reviewing || !reviewOpen || !bankUtr || !bankAmount}
                     onClick={() => handleReview("APPROVE")}
                     className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500 py-2.5 font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
                   >
@@ -664,7 +665,7 @@ export function AdminDashboard({ adminName }: { adminName: string }) {
                   </button>
                   <button
                     type="button"
-                    disabled={reviewing}
+                    disabled={reviewing || !reviewOpen}
                     onClick={() => handleReview("REJECT")}
                     className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-400/50 bg-rose-500/20 py-2.5 font-bold text-rose-200 hover:bg-rose-500/30 disabled:opacity-50"
                   >

@@ -30,3 +30,14 @@ storage/
 npm-debug.log*
 *.tsbuildinfo
 next-env.d.ts
+
+# Local secrets, receipts, exports and database copies
+.env.*
+!.env.example
+*.db*
+*.sqlite*
+*.key
+*.xlsx
+*.csv
+*service-account*.json
+backups/

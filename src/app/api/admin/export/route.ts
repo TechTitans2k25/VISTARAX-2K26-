@@ -62,7 +62,7 @@ export async function GET(req: NextRequest) {
     r.track.title,
     r.team ? r.team.members.map((m) => `${m.fullName} <${m.email}>`).join(" | ") : r.participant.fullName,
     r.payment?.amountExpected ?? r.totalFee,
-    r.payment?.amountPaid ?? "",
+    r.payment?.status === "PAYMENT_APPROVED" ? r.payment.amountPaid ?? "" : "",
     r.currency,
     r.payment?.utrNumber ?? "",
     r.payment?.status ?? "PENDING_PAYMENT",
@@ -73,7 +73,7 @@ export async function GET(req: NextRequest) {
 
   if (format === "xlsx") {
     const wb = new ExcelJS.Workbook();
-    wb.creator = "AetherHack Registration Platform";
+    wb.creator = "VISTARAX Registration Platform";
     const sheet = wb.addWorksheet("Registrations");
     sheet.addRow(headers);
     const headerRow = sheet.getRow(1);

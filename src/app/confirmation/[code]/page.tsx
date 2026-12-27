@@ -92,7 +92,15 @@ export default function ConfirmationPassPage() {
 
   const { registration, paymentConfig } = data;
   const pMeta = PAYMENT_STATUS_META[registration.payment?.status || "PENDING_PAYMENT"] || PAYMENT_STATUS_META.PENDING_PAYMENT!;
-  const isApproved = registration.payment?.status === "PAYMENT_APPROVED";
+  const isApproved = registration.payment?.status === "PAYMENT_APPROVED" && registration.status === "CONFIRMED";
+  if (!isApproved) return (
+    <main className="mx-auto max-w-xl px-5 py-28 text-center">
+      <h1 className="text-2xl font-bold">Entry pass unavailable</h1>
+      <p className="my-4">Registration {registration.registrationCode} · {pMeta.label}</p>
+      <p className="mb-6">Your pass will be available once the organizers verify payment and confirm your place.</p>
+      <Link href="/dashboard" className="text-cyan-300">Return to dashboard</Link>
+    </main>
+  );
 
   return (
     <div className="min-h-screen bg-[#04050a] px-4 py-12">

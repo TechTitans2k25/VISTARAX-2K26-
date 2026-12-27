@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -5,6 +6,10 @@ import path from "node:path";
 export type AllowedImageMime = "image/png" | "image/jpeg" | "image/webp";
 
 const STORAGE_ROOT = path.resolve(process.cwd(), process.env.PRIVATE_STORAGE_DIR || "./storage");
+const publicPath = path.resolve("public");
+if (STORAGE_ROOT === publicPath || STORAGE_ROOT.startsWith(publicPath + path.sep)) {
+  throw new Error("Storage must be outside public");
+}
 const PROOFS_DIR = path.join(STORAGE_ROOT, "proofs");
 const QR_DIR = path.join(STORAGE_ROOT, "qr");
 
@@ -83,20 +88,35 @@ export async function savePrivateImage(
     throw new Error("Invalid image file. Only genuine PNG, JPG, and WebP images are permitted.");
   }
 
+  // Decode before accepting an image. Strip receipt metadata and trailing content.
+  let bytes: Buffer = buffer;
+  try {
+    const image = sharp(buffer, { limitInputPixels: 16000000, failOn: "warning" });
+    const info = await image.metadata();
+    if ((info.pages || 1) !== 1 || !["jpeg", "png", "webp"].includes(info.format)) throw new Error();
+    const decoded = await image.rotate().resize({ width: 3200, height: 3200, fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 92 }).toBuffer();
+    if (folder === "proofs") {
+      bytes = decoded;
+      detected.mime = "image/webp";
+      detected.ext = "webp";
+    }
+  } catch { throw new Error("Invalid image. Upload a single PNG, JPEG or WebP up to 16 megapixels."); }
+
   const targetDir = folder === "proofs" ? PROOFS_DIR : QR_DIR;
-  await fs.mkdir(targetDir, { recursive: true });
+  await fs.mkdir(targetDir, { recursive: true, mode: 0o700 });
 
   const storageKey = `${crypto.randomUUID()}.${detected.ext}`;
   const fullPath = path.join(targetDir, storageKey);
-  await fs.writeFile(fullPath, buffer);
+  await fs.writeFile(fullPath, bytes, { mode: 0o600, flag: "wx" });
 
-  const sha256Hash = crypto.createHash("sha256").update(buffer).digest("hex");
-  const safeOriginal = path.basename(file.name || `upload.${detected.ext}`).slice(0, 120);
+  const sha256Hash = crypto.createHash("sha256").update(bytes).digest("hex");
+  const safeOriginal = `receipt.${detected.ext}`;
 
   return {
     storageKey,
     mimeType: detected.mime,
-    fileSize: buffer.length,
+    fileSize: bytes.length,
     sha256Hash,
     originalFilename: safeOriginal,
   };

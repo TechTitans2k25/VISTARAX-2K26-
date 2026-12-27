@@ -2,10 +2,16 @@ services:
   vistarax:
     build: .
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     env_file:
       - .env
+    environment:
+      DATABASE_URL: file:/data/vistarax.db
+      PRIVATE_STORAGE_DIR: /data/storage
     volumes:
-      - ./prisma:/app/prisma
-      - ./storage:/app/storage
+      - data:/data
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  data:

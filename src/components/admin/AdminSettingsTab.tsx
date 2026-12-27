@@ -389,8 +389,9 @@ export function AdminSettingsTab() {
           </div>
 
           <div className="sm:col-span-2 lg:col-span-3">
-            <label className="mb-1 block text-xs text-slate-400">Payment Instructions</label>
-            <textarea className="cyber-input py-2 text-sm" rows={3} value={settings.paymentInstructions} onChange={(e) => setSettings({ ...settings, paymentInstructions: e.target.value })} />
+            <label className="mb-1 block text-xs text-slate-400">Registration deadline (ISO date and timezone)</label>
+            <input required className="cyber-input py-2 text-sm" value={settings.registrationDeadlineIso}
+              onChange={e => setSettings({ ...settings, registrationDeadlineIso: e.target.value })} />
           </div>
         </div>
 

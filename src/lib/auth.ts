@@ -3,154 +3,82 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { prisma } from "./prisma";
 
-export const SESSION_COOKIE_NAME = "ah_session";
-const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
+import { promisify } from "node:util";
 
-export type UserRole = "PARTICIPANT" | "ADMIN";
+const production = process.env.NODE_ENV === "production";
+const cookieName = production ? "__Host-vx_session" : "vx_dev";
+const cookieOptions = { httpOnly: true, sameSite: "lax" as const, path: "/", secure: production };
+const scrypt = promisify(crypto.scrypt);
 
 export interface SessionPayload {
   userId: string;
   email: string;
-  role: UserRole;
+  role: "PARTICIPANT" | "ADMIN";
   fullName: string;
   exp: number;
 }
 
-function getSessionSecret(): string {
-  const secret = process.env.SESSION_SECRET;
-  if (secret && secret.length >= 16) {
-    return secret;
-  }
-  // Safe dev-only ephemeral fallback warning; production MUST set SESSION_SECRET
-  if (process.env.NODE_ENV === "production") {
-    throw new Error("SESSION_SECRET environment variable must be set (min 16 characters).");
-  }
-  return "dev-ephemeral-fallback-secret-change-in-env-2027";
-}
-
-export function hashPassword(password: string): string {
+export async function hashPassword(password: string) {
   const salt = crypto.randomBytes(16).toString("hex");
-  const derived = crypto.scryptSync(password, salt, 64).toString("hex");
-  return `${salt}:${derived}`;
+  const derived = await scrypt(password, salt, 64) as Buffer;
+  return salt + ":" + derived.toString("hex");
 }
 
-export function verifyPassword(password: string, storedHash: string): boolean {
-  const parts = storedHash.split(":");
-  if (parts.length !== 2) return false;
-  const [salt, keyHex] = parts;
-  if (!salt || !keyHex) return false;
-  try {
-    const keyBuf = Buffer.from(keyHex, "hex");
-    const derived = crypto.scryptSync(password, salt, 64);
-    if (keyBuf.length !== derived.length) return false;
-    return crypto.timingSafeEqual(keyBuf, derived);
-  } catch {
-    return false;
-  }
+export async function verifyPassword(password: string, storedHash?: string) {
+  const [salt, hex] = (storedHash || "").split(":");
+  // Also run scrypt for an unknown account.
+  const derived = await scrypt(password, salt || "missing-account", 64) as Buffer;
+  const key = Buffer.from(hex || "", "hex");
+  return key.length === derived.length && crypto.timingSafeEqual(key, derived);
 }
 
-function base64UrlEncode(input: Buffer | string): string {
-  return Buffer.from(input)
-    .toString("base64")
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/g, "");
+// Store only a keyed digest. Rotating SESSION_SECRET invalidates every session.
+function digest(token: string) {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret || !/^[a-f0-9]{64}$/i.test(secret)) throw new Error("Configure SESSION_SECRET");
+  return crypto.createHmac("sha256", secret).update(token).digest("hex");
 }
 
-function base64UrlDecode(input: string): string {
-  const padLen = (4 - (input.length % 4)) % 4;
-  const padded = input.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat(padLen);
-  return Buffer.from(padded, "base64").toString("utf8");
+async function currentDigest() {
+  const token = (await cookies()).get(cookieName)?.value;
+  return token && /^[a-f0-9]{64}$/.test(token) ? digest(token) : null;
 }
 
-function signPayload(encoded: string): string {
-  return crypto
-    .createHmac("sha256", getSessionSecret())
-    .update(encoded)
-    .digest("base64url");
+export async function attachSessionCookie(res: NextResponse, user: { id: string; role: string }) {
+  const token = crypto.randomBytes(32).toString("hex");
+  const maxAge = user.role === "ADMIN" ? 3600 * 4 : 3600 * 24;
+  const previous = await currentDigest();
+  await prisma.$transaction([
+    prisma.session.deleteMany({ where: { OR: [
+      { expiresAt: { lte: new Date() } }, ...(previous ? [{ digest: previous }] : [])
+    ] } }),
+    prisma.session.create({ data: {
+      digest: digest(token), userId: user.id, expiresAt: new Date(Date.now() + maxAge * 1000)
+    } }),
+  ]);
+  res.cookies.set(cookieName, token, { ...cookieOptions, maxAge });
 }
 
-export function createSessionToken(user: {
-  id: string;
-  email: string;
-  role: string;
-  fullName: string;
-}): string {
-  const payload: SessionPayload = {
-    userId: user.id,
-    email: user.email,
-    role: user.role === "ADMIN" ? "ADMIN" : "PARTICIPANT",
-    fullName: user.fullName,
-    exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
-  };
-  const encoded = base64UrlEncode(JSON.stringify(payload));
-  const sig = signPayload(encoded);
-  return `${encoded}.${sig}`;
-}
-
-export function verifySessionToken(token: string | undefined | null): SessionPayload | null {
-  if (!token) return null;
-  const parts = token.split(".");
-  if (parts.length !== 2) return null;
-  const [encoded, sig] = parts;
-  if (!encoded || !sig) return null;
-
-  try {
-    const expectedSig = signPayload(encoded);
-    const sigBuf = Buffer.from(sig);
-    const expBuf = Buffer.from(expectedSig);
-    if (sigBuf.length !== expBuf.length) return null;
-    if (!crypto.timingSafeEqual(sigBuf, expBuf)) return null;
-
-    const payload = JSON.parse(base64UrlDecode(encoded)) as SessionPayload;
-    if (!payload.userId || !payload.exp || payload.exp < Math.floor(Date.now() / 1000)) {
-      return null;
-    }
-    return payload;
-  } catch {
-    return null;
-  }
+export async function clearSessionCookie(res: NextResponse) {
+  const key = await currentDigest();
+  if (key) await prisma.session.deleteMany({ where: { digest: key } });
+  res.cookies.set(cookieName, "", { ...cookieOptions, maxAge: 0 });
 }
 
 export async function getSession(): Promise<SessionPayload | null> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  const verified = verifySessionToken(token);
-  if (!verified) return null;
-
-  // Cross-check user still exists and reflect latest role from DB
-  const user = await prisma.user.findUnique({
-    where: { id: verified.userId },
-    select: { id: true, email: true, role: true, fullName: true },
+  const key = await currentDigest();
+  if (!key) return null;
+  const session = await prisma.session.findUnique({
+    where: { digest: key },
+    include: { user: { select: { id: true, email: true, fullName: true, role: true } } },
   });
-  if (!user) return null;
-
+  if (!session || session.expiresAt.getTime() <= Date.now()) return null;
+  const { user } = session;
   return {
-    userId: user.id,
-    email: user.email,
+    userId: user.id, email: user.email, fullName: user.fullName,
     role: user.role === "ADMIN" ? "ADMIN" : "PARTICIPANT",
-    fullName: user.fullName,
-    exp: verified.exp,
+    exp: Math.floor(session.expiresAt.getTime() / 1000),
   };
-}
-
-export function attachSessionCookie(res: NextResponse, token: string): void {
-  res.cookies.set(SESSION_COOKIE_NAME, token, {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: SESSION_TTL_SECONDS,
-    secure: process.env.NODE_ENV === "production" && process.env.ALLOW_INSECURE_LOCAL_COOKIE !== "true",
-  });
-}
-
-export function clearSessionCookie(res: NextResponse): void {
-  res.cookies.set(SESSION_COOKIE_NAME, "", {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 0,
-  });
 }
 
 export async function requireApiAuth(): Promise<

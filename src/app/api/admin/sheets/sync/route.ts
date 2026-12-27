@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
     }
     return NextResponse.json(result, { status: result.synced ? 200 : 400 });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Failed to sync with Google Sheets.";
+    const msg = "Google Sheets did not confirm the write. Check deployment, permissions and secrets.";
     return NextResponse.json({ synced: false, error: msg }, { status: 500 });
   }
 }

@@ -1,7 +1,8 @@
+import { allowedQr } from "@/lib/payee";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApiAdmin } from "@/lib/auth";
-import { assertSameOrigin } from "@/lib/security";
+import { readUpload, assertSameOrigin } from "@/lib/security";
 import { deletePrivateImage, savePrivateImage } from "@/lib/storage";
 
 const MAX_QR_BYTES = 3 * 1024 * 1024; // 3 MB
@@ -14,7 +15,8 @@ export async function POST(req: NextRequest) {
   if (auth.error) return auth.error;
 
   try {
-    const formData = await req.formData();
+    const formData = await readUpload(req, MAX_QR_BYTES);
+    if (!formData) return NextResponse.json({ error: "Invalid or oversized upload." }, { status: 400 });
     const file = formData.get("qrImage");
     if (!(file instanceof File)) {
       return NextResponse.json(
@@ -30,6 +32,10 @@ export async function POST(req: NextRequest) {
 
     const saved = await savePrivateImage("qr", file, MAX_QR_BYTES);
 
+    if (!allowedQr(saved.sha256Hash)) {
+      await deletePrivateImage("qr", saved.storageKey);
+      return NextResponse.json({ error: "File does not match the organizer-approved QR fingerprint." }, { status: 400 });
+    }
     await prisma.eventSettings.update({
       where: { id: "main" },
       data: {
@@ -61,7 +67,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Failed to upload QR code.";
     const isValidation = msg.includes("Invalid image") || msg.includes("exceeds") || msg.includes("empty");
-    return NextResponse.json({ error: msg }, { status: isValidation ? 400 : 500 });
+    return NextResponse.json({ error: isValidation ? msg : "Upload failed." }, { status: isValidation ? 400 : 500 });
   }
 }
 
