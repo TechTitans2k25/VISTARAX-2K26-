@@ -2,6 +2,16 @@
 
 TECH TITANS · Department of Information Technology · Dhanalakshmi Srinivasan University
 
+## GitHub Pages and Google registration
+
+[Public event website](https://techtitans2k25.github.io/VISTARAX-2K26-/) · [Organizer setup, registration and bank review](apps-script/README.md)
+
+The active Pages workflow builds only `event-site/`. The fee is ₹300 per person, including the team leader. The sample QR is for demonstration only. The public site keeps registration closed until a tested Google web app deployment ID is configured. Use `apps-script/` for this deployment.
+
+## Alternative self-hosted application
+
+The following sections apply only to the original server deployment. Its configuration and draft fees are independent of GitHub Pages.
+
 This is a Next.js server with Prisma and a private SQLite database. Google Sheets receives a one-way copy. Changing a cell cannot approve a payment. The existing UPI QR workflow requires an organizer to check the receiving bank account. This project has no bank API or automatic confirmation emails.
 
 **Keep registration closed until you have verified the real payee, storage, fees and Google integration.** New databases start closed. The initial pricing remains ₹200 solo or ₹600 per team. Check these values with the college before opening.
