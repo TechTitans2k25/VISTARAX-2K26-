@@ -11,7 +11,7 @@ const ids = new Set(Array.from(html.matchAll(/ id="([^"]+)"/g), m => m[1]));
 const links = [...html.matchAll(/<a\b[^>]* href="([^"]+)"/g)];
 assert(links.length >= 15);
 for (const [,link] of links) {
-  assert(link === portal || (link.startsWith("#") && ids.has(link.slice(1))), link);
+  assert(["mailto:techtitan@gmail.com", "tel:+919791557351"].includes(link) || link === portal || (link.startsWith("#") && ids.has(link.slice(1))), link);
 }
 const assets = [...html.matchAll(/(?:src|href)="(\/[^"]+)"/g)];
 assert(assets.length > 5);
@@ -21,3 +21,7 @@ for (const [,asset] of assets) {
 assert.doesNotMatch(html, /<form|<input|upi:\/\/|\/api\/|\/admin|\/login|\/dashboard|\/register|\[Update/i);
 assert(readdirSync(out, {recursive: true}).every(p => !/\.gs$|\.env|\.db$|\.map$|^storage|^prisma/.test(p)));
 console.log("Pages export OK", links.length, "links and", assets.length, "assets");
+assert(html.includes("₹300 per participant"));
+assert.equal(html.includes("Demo only"), !portal);
+assert(html.includes("mailto:techtitan@gmail.com"));
+assert(html.includes("tel:+919791557351"));

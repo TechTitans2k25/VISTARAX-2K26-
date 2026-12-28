@@ -1,5 +1,6 @@
 "use client";
 
+import { FeePanel } from "./FeePanel";
 import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
 import { motion, useScroll, useSpring, AnimatePresence } from "framer-motion";
@@ -222,7 +223,7 @@ export function LandingPage({ data }: { data: PublicEventData }) {
               </a>
             </div>
 
-              <a className="mt-5 inline-block text-sm font-semibold text-[var(--text-secondary)] underline underline-offset-4" href="#registration">{registrationUrl ? "Registration and payment details" : "Registration is currently closed"}</a>
+              <a className="mt-5 inline-block text-sm font-semibold text-[var(--text-secondary)] underline underline-offset-4" href="#registration">{registrationUrl ? "Registration and payment details · ₹300 per person" : "Registration is currently closed · View fees"}</a>
 
           </motion.div>
 
@@ -344,7 +345,7 @@ export function LandingPage({ data }: { data: PublicEventData }) {
                   <User className="h-4 w-4" /> Solo Builder
                 </span>
                 <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--chip-bg)] px-3 py-1 font-mono text-xs font-bold text-[var(--accent-1)]">
-                  1 person
+                  ₹300
                 </span>
               </div>
               <h3 className="mt-3 font-display text-xl font-bold sm:text-2xl">Individual Participation</h3>
@@ -360,7 +361,7 @@ export function LandingPage({ data }: { data: PublicEventData }) {
                   <Users className="h-4 w-4" /> Team
                 </span>
                 <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--chip-bg)] px-3 py-1 font-mono text-xs font-bold text-[var(--accent-2)]">
-                  2–4 people
+                  ₹600–₹1,200
 
                 </span>
               </div>
@@ -693,7 +694,7 @@ export function LandingPage({ data }: { data: PublicEventData }) {
       {/* ==================== 8. FINAL CTA ==================== */}
       <section id="registration" className="relative py-14 sm:py-20">
         <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-          <div className="glass-panel-strong rounded-[2rem] p-8 text-center sm:p-14">
+          <div className="glass-panel-strong rounded-[2rem] p-5 text-center sm:p-12">
             <span className="font-mono text-xs uppercase tracking-[0.26em] text-[var(--accent-1)]">
               {eventName}
             </span>
@@ -705,6 +706,7 @@ export function LandingPage({ data }: { data: PublicEventData }) {
                 ? "Check availability and fees in the Tech Titans Google portal. Before paying, match the UPI ID and receiver name with the college announcement. If they differ, stop and contact the organizers."
                 : "We’re not accepting entries or payments yet. Please wait for the official announcement from Tech Titans before sending money or sharing personal details."}
             </p>
+            <FeePanel portal={registrationUrl} />
             <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
               <a
                 href={registrationUrl || "#faq"} rel="noreferrer"
@@ -724,6 +726,11 @@ export function LandingPage({ data }: { data: PublicEventData }) {
         </div>
       </section>
 
+      <div className="mx-auto flex flex-wrap items-center justify-center gap-x-6 gap-y-3 px-5 pb-9 text-base">
+        <strong>Questions? Contact Tech Titans</strong>
+        <a className="underline underline-offset-4" href="mailto:techtitan@gmail.com">techtitan@gmail.com</a>
+        <a className="underline underline-offset-4" href="tel:+919791557351">+91 97915 57351</a>
+      </div>
       <Footer settings={settings} />
       <MobileDock />
     </div>
