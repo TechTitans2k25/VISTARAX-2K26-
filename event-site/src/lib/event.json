@@ -1,0 +1,370 @@
+{
+  "settings": {
+    "eventName": "VISTARAX 2K26",
+    "editionLabel": "DSU • DEPT OF IT • TECH TITANS",
+    "tagline": "CODE. CREATE. CONQUER.",
+    "universityName": "Dhanalakshmi Srinivasan University (DSU)",
+    "departmentName": "Department of Information Technology",
+    "organizerGroupName": "TECH TITANS",
+    "evaluationCriteria": "Innovation, Technical Implementation, Functionality, Feasibility, Impact, Presentation",
+    "minTeamSize": 2,
+    "maxTeamSize": 4,
+    "heroSubtitle": "Join Tech Titans for a 24-hour hackathon at DSU. Pick a problem, build a working prototype and demo it to the judges.",
+    "durationLabel": "24 hours",
+    "venueCity": "Samayapuram, Trichy",
+    "formatLabel": "On campus",
+    "aboutVision": "Take a problem you’ve seen in your community and design a solution people could use.",
+    "aboutMission": "Go from an idea to a working prototype in four phases, with a review at each checkpoint.",
+    "aboutWhoCanJoin": "Students interested in software, design or emerging technologies can participate solo or in teams of two to four."
+  },
+  "tracks": [
+    {
+      "id": "artificial-intelligence",
+      "title": "Artificial Intelligence",
+      "description": "Build intelligent applications solving real-world problems using machine learning, LLMs, RAG architectures, or edge AI within 24 hours.",
+      "iconName": "BrainCircuit",
+      "accentColor": "#00F0FF"
+    },
+    {
+      "id": "web-development",
+      "title": "Web & App Development",
+      "description": "Design fast, responsive, and intuitive digital products with modern frameworks, cloud APIs, and standout UI/UX craft.",
+      "iconName": "Globe",
+      "accentColor": "#EC4899"
+    },
+    {
+      "id": "cybersecurity",
+      "title": "Cybersecurity",
+      "description": "Protect digital systems and user privacy with anomaly detection, cryptographic verification, and resilient security workflows.",
+      "iconName": "ShieldCheck",
+      "accentColor": "#10B981"
+    },
+    {
+      "id": "fintech",
+      "title": "FinTech & Smart Payments",
+      "description": "Reimagine financial inclusion, payment verification, expense intelligence, and safe digital commerce.",
+      "iconName": "Landmark",
+      "accentColor": "#F59E0B"
+    },
+    {
+      "id": "healthcare-technology",
+      "title": "Healthcare Technology",
+      "description": "Create impactful health solutions enhancing diagnostics, clinician efficiency, remote care, and community wellness.",
+      "iconName": "HeartPulse",
+      "accentColor": "#A855F7"
+    },
+    {
+      "id": "sustainable-innovation",
+      "title": "Sustainable Innovation",
+      "description": "Tackle environmental and sustainability challenges using sensors, analytics, automation, and civic innovation.",
+      "iconName": "Leaf",
+      "accentColor": "#22C55E"
+    },
+    {
+      "id": "open-innovation",
+      "title": "Open Innovation",
+      "description": "Identify any pressing real-world problem and deliver a compelling working prototype evaluated on feasibility and impact.",
+      "iconName": "Sparkles",
+      "accentColor": "#38BDF8"
+    }
+  ],
+  "timeline": [
+    {
+      "phase": "INAUGURATION",
+      "title": "Tamil Thai Vazhthu",
+      "dateLabel": "11:00 AM – 11:05 AM",
+      "description": "Invocation and formal commencement of VISTARAX 2K26.",
+      "iconName": "Sparkles",
+      "isHighlight": false,
+      "id": "session-1"
+    },
+    {
+      "phase": "INAUGURATION",
+      "title": "Lighting of the Lamp",
+      "dateLabel": "11:05 AM – 11:10 AM",
+      "description": "Ceremonial lighting by dignitaries and Department of IT faculty.",
+      "iconName": "Zap",
+      "isHighlight": false,
+      "id": "session-2"
+    },
+    {
+      "phase": "INAUGURATION",
+      "title": "Welcome Address",
+      "dateLabel": "11:10 AM – 11:20 AM",
+      "description": "Warm welcome to student innovators and guest mentors.",
+      "iconName": "Rocket",
+      "isHighlight": false,
+      "id": "session-3"
+    },
+    {
+      "phase": "INAUGURATION",
+      "title": "Presidential Address",
+      "dateLabel": "11:20 AM – 11:30 AM",
+      "description": "Opening keynote on engineering excellence and rapid innovation.",
+      "iconName": "Award",
+      "isHighlight": false,
+      "id": "session-4"
+    },
+    {
+      "phase": "INAUGURATION",
+      "title": "Felicitation Address",
+      "dateLabel": "11:30 AM – 11:40 AM",
+      "description": "Special words of encouragement from university leadership.",
+      "iconName": "BadgeCheck",
+      "isHighlight": false,
+      "id": "session-5"
+    },
+    {
+      "phase": "INAUGURATION",
+      "title": "Guest Honouring",
+      "dateLabel": "11:40 AM – 11:50 AM",
+      "description": "Recognizing distinguished guests, judges, and mentors.",
+      "iconName": "Trophy",
+      "isHighlight": false,
+      "id": "session-6"
+    },
+    {
+      "phase": "INAUGURATION",
+      "title": "Hackathon Rules & Guidelines",
+      "dateLabel": "11:50 AM – 12:00 PM",
+      "description": "Briefing on judging criteria, submission format, and arena etiquette.",
+      "iconName": "ShieldCheck",
+      "isHighlight": true,
+      "id": "session-7"
+    },
+    {
+      "phase": "PHASE 1",
+      "title": "Phase 1 – Problem Statement & Solution Finalization",
+      "dateLabel": "12:00 PM – 01:00 PM",
+      "description": "Teams lock their real-world problem, architecture plan, and core MVP scope.",
+      "iconName": "Code2",
+      "isHighlight": true,
+      "id": "session-8"
+    },
+    {
+      "phase": "PHASE 1",
+      "title": "Phase 1 – Evaluation",
+      "dateLabel": "01:00 PM – 02:00 PM",
+      "description": "First checkpoint review verifying problem clarity and feasibility.",
+      "iconName": "Gavel",
+      "isHighlight": false,
+      "id": "session-9"
+    },
+    {
+      "phase": "BREAK",
+      "title": "Lunch Break",
+      "dateLabel": "02:00 PM – 02:30 PM",
+      "description": "Recharge and network with fellow teams.",
+      "iconName": "Sparkles",
+      "isHighlight": false,
+      "id": "session-10"
+    },
+    {
+      "phase": "PHASE 2",
+      "title": "Phase 2 – Prototype Development",
+      "dateLabel": "02:30 PM – 04:30 PM",
+      "description": "Hands-on coding, UI scaffolding, and core integration sprint.",
+      "iconName": "Terminal",
+      "isHighlight": true,
+      "id": "session-11"
+    },
+    {
+      "phase": "BREAK",
+      "title": "Tea & Refreshment Break",
+      "dateLabel": "04:30 PM – 04:45 PM",
+      "description": "Quick energy boost before the evening build push.",
+      "iconName": "Zap",
+      "isHighlight": false,
+      "id": "session-12"
+    },
+    {
+      "phase": "PHASE 2",
+      "title": "Phase 2 – Development",
+      "dateLabel": "04:45 PM – 07:00 PM",
+      "description": "Feature build-out, API wiring, and early testing.",
+      "iconName": "Layers",
+      "isHighlight": false,
+      "id": "session-13"
+    },
+    {
+      "phase": "PHASE 2",
+      "title": "Phase 2 – Evaluation",
+      "dateLabel": "07:00 PM – 08:00 PM",
+      "description": "Mid-way technical review on working prototype progress.",
+      "iconName": "Gavel",
+      "isHighlight": false,
+      "id": "session-14"
+    },
+    {
+      "phase": "BREAK",
+      "title": "Dinner Break",
+      "dateLabel": "08:00 PM – 08:30 PM",
+      "description": "Evening meal and mentor discussions.",
+      "iconName": "Sparkles",
+      "isHighlight": false,
+      "id": "session-15"
+    },
+    {
+      "phase": "PHASE 3",
+      "title": "Phase 3 – Advanced Development",
+      "dateLabel": "08:30 PM – 12:30 AM",
+      "description": "Deep overnight sprint for advanced features, AI/ML models, and backend hardening.",
+      "iconName": "Cpu",
+      "isHighlight": true,
+      "id": "session-16"
+    },
+    {
+      "phase": "BREAK",
+      "title": "Midnight Refreshment Break",
+      "dateLabel": "12:30 AM – 12:45 AM",
+      "description": "Late-night coffee and snacks for builders.",
+      "iconName": "Zap",
+      "isHighlight": false,
+      "id": "session-17"
+    },
+    {
+      "phase": "PHASE 3",
+      "title": "Phase 3 – Enhancement & Implementation",
+      "dateLabel": "12:45 AM – 05:00 AM",
+      "description": "Performance tuning, bug squashing, and responsive polish.",
+      "iconName": "Code2",
+      "isHighlight": false,
+      "id": "session-18"
+    },
+    {
+      "phase": "PHASE 3",
+      "title": "Phase 3 – Evaluation",
+      "dateLabel": "05:00 AM – 06:00 AM",
+      "description": "Pre-dawn jury inspection of technical implementation & reliability.",
+      "iconName": "Gavel",
+      "isHighlight": false,
+      "id": "session-19"
+    },
+    {
+      "phase": "PHASE 4",
+      "title": "Phase 4 – Final Development & Testing",
+      "dateLabel": "06:00 AM – 08:00 AM",
+      "description": "End-to-end testing, security checks, and deployment verification.",
+      "iconName": "ShieldCheck",
+      "isHighlight": true,
+      "id": "session-20"
+    },
+    {
+      "phase": "BREAK",
+      "title": "Breakfast & Refreshment Break",
+      "dateLabel": "08:00 AM – 08:15 AM",
+      "description": "Morning refreshment before final polish.",
+      "iconName": "Sparkles",
+      "isHighlight": false,
+      "id": "session-21"
+    },
+    {
+      "phase": "PHASE 4",
+      "title": "Phase 4 – Final Development",
+      "dateLabel": "08:15 AM – 10:00 AM",
+      "description": "Demo rehearsal, pitch deck freeze, and final commits.",
+      "iconName": "UploadCloud",
+      "isHighlight": false,
+      "id": "session-22"
+    },
+    {
+      "phase": "PHASE 4",
+      "title": "Phase 4 – Final Evaluation",
+      "dateLabel": "10:00 AM – 11:00 AM",
+      "description": "Final live demo judged on innovation, technical depth, feasibility, impact, and presentation.",
+      "iconName": "Gavel",
+      "isHighlight": true,
+      "id": "session-23"
+    },
+    {
+      "phase": "FINALE",
+      "title": "Prize Distribution",
+      "dateLabel": "11:00 AM – 11:30 AM",
+      "description": "The judges announce the winners and the organizers close the event.",
+      "iconName": "Trophy",
+      "isHighlight": true,
+      "id": "session-24"
+    }
+  ],
+  "prizes": [
+    {
+      "id": "FIRST",
+      "rankLabel": "1ST PLACE",
+      "title": "Grand Winner",
+      "tier": "FIRST"
+    },
+    {
+      "id": "SECOND",
+      "rankLabel": "2ND PLACE",
+      "title": "First Runner-Up",
+      "tier": "SECOND"
+    },
+    {
+      "id": "THIRD",
+      "rankLabel": "3RD PLACE",
+      "title": "Second Runner-Up",
+      "tier": "THIRD"
+    }
+  ],
+  "sponsors": [
+    {
+      "id": "Dhanalakshmi Srinivasan University",
+      "name": "Dhanalakshmi Srinivasan University",
+      "tier": "PLATINUM",
+      "logoText": "DSU",
+      "description": "School of Engineering & Technology — Host University"
+    },
+    {
+      "id": "Department of Information Technology",
+      "name": "Department of Information Technology",
+      "tier": "PLATINUM",
+      "logoText": "DEPT. OF IT",
+      "description": "Innovate • Collaborate • Excel — Host Department"
+    },
+    {
+      "id": "TECH TITANS",
+      "name": "TECH TITANS",
+      "tier": "GOLD",
+      "logoText": "TECH TITANS",
+      "description": "Student Organizing Collective"
+    }
+  ],
+  "faqs": [
+    {
+      "id": "Eligibility",
+      "category": "Eligibility",
+      "question": "Who can participate in VISTARAX 2K26?",
+      "answer": "Students interested in software development, AI, design, cybersecurity, and problem solving can participate as solo innovators or in teams of 2 to 4 members."
+    },
+    {
+      "id": "Format",
+      "category": "Format",
+      "question": "How long is the hackathon?",
+      "answer": "The hackathon spans 24 hours on campus, with four development phases. The agenda is provisional until Tech Titans confirms the event dates."
+    },
+    {
+      "id": "Judging",
+      "category": "Judging",
+      "question": "How will projects be evaluated?",
+      "answer": "Projects are evaluated across 4 checkpoints by a panel on Innovation, Technical Implementation, Functionality, Feasibility, Impact, and Presentation."
+    },
+    {
+      "id": "registration",
+      "category": "Registration",
+      "question": "Can I register or pay now?",
+      "answer": "Registration and payments are closed. Please wait for the official announcement from Tech Titans before sharing any details or sending money."
+    },
+    {
+      "id": "location",
+      "category": "Event",
+      "question": "Where is VISTARAX being held?",
+      "answer": "At Dhanalakshmi Srinivasan University in Samayapuram, Tiruchirappalli. The organizers will announce the dates and hall."
+    },
+    {
+      "id": "tracks",
+      "category": "Event",
+      "question": "What if my idea doesn’t fit a listed track?",
+      "answer": "Choose Open Innovation. Explain who faces the problem and show how your prototype addresses it."
+    }
+  ]
+}

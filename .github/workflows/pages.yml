@@ -1,0 +1,42 @@
+name: Publish event website
+on:
+  push:
+    branches: [main]
+    paths: ['event-site/**', 'tests/pages.mjs', '.github/workflows/pages.yml', 'package*.json']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: event-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - run: npx next build event-site
+      - run: node tests/pages.mjs
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: event-site/out
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

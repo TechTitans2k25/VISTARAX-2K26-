@@ -1,0 +1,23 @@
+import assert from "node:assert/strict";
+import { readFileSync, existsSync, readdirSync } from "node:fs";
+const out = "event-site/out";
+const root = "/VISTARAX-2K26-";
+const html = readFileSync(out + "/index.html", "utf8");
+const { deploymentId } = JSON.parse(readFileSync("event-site/registration.json"));
+const portal = deploymentId && "https://script.google.com/macros/s/" + deploymentId + "/exec";
+assert.ok(!portal || html.includes('href="' + portal + '"'));
+if (!portal) assert.ok(html.includes("Registration is currently closed"));
+const ids = new Set(Array.from(html.matchAll(/ id="([^"]+)"/g), m => m[1]));
+const links = [...html.matchAll(/<a\b[^>]* href="([^"]+)"/g)];
+assert(links.length >= 15);
+for (const [,link] of links) {
+  assert(link === portal || (link.startsWith("#") && ids.has(link.slice(1))), link);
+}
+const assets = [...html.matchAll(/(?:src|href)="(\/[^"]+)"/g)];
+assert(assets.length > 5);
+for (const [,asset] of assets) {
+  assert(asset.startsWith(root + "/_next/") && existsSync(out + asset.slice(root.length)), asset);
+}
+assert.doesNotMatch(html, /<form|<input|upi:\/\/|\/api\/|\/admin|\/login|\/dashboard|\/register|\[Update/i);
+assert(readdirSync(out, {recursive: true}).every(p => !/\.gs$|\.env|\.db$|\.map$|^storage|^prisma/.test(p)));
+console.log("Pages export OK", links.length, "links and", assets.length, "assets");
