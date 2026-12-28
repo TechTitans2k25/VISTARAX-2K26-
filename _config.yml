@@ -1,0 +1,19 @@
+# During a branch-source publish, serve only the event notice, never the README.
+exclude:
+  - README.md
+  - apps-script
+  - event-site
+  - google-sheets
+  - prisma
+  - scripts
+  - src
+  - supabase
+  - tests
+  - node_modules
+  - Dockerfile
+  - docker-compose.yml
+  - package.json
+  - package-lock.json
+  - tsconfig.json
+  - next.config.ts
+  - postcss.config.mjs

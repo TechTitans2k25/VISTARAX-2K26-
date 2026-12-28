@@ -2,11 +2,11 @@ name: Publish event website
 on:
   push:
     branches: [main]
-    paths: ['event-site/**', 'tests/pages.mjs', '.github/workflows/pages.yml', 'package*.json']
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: event-pages
   cancel-in-progress: false
@@ -24,6 +24,22 @@ jobs:
       - run: npm ci --legacy-peer-deps
       - run: npx next build event-site
       - run: node tests/pages.mjs
+      # Some repositories still have a second, branch-based Pages build.
+      # Wait for that publication before installing the complete Next.js export.
+      - name: Coordinate with branch publishing
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in {1..60}; do
+            status=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA" \
+              --jq '[.workflow_runs[] | select(.name == "pages build and deployment")][0].status // "absent"')
+            echo "Branch publication $status"
+            if [[ "$status" == completed || "$status" == absent ]]; then exit 0; fi
+            sleep 5
+          done
+          echo "Branch publication did not finish in time."
+          exit 1
       - uses: actions/upload-pages-artifact@v4
         with:
           path: event-site/out
