@@ -188,7 +188,7 @@ export default function Registration() {
   const otpBox=verification&&<div className={styles.otp}>
     <h2>Check your email</h2>
     <p role="status">{returning?"If this is the registered team lead’s email, we sent a six-digit code to ":"We sent a six-digit code to "}<strong>{verification.email}</strong>. It expires in 10 minutes. Check spam if you don’t see it.</p>
-    <label>Email verification code<input name="otp" ref={otpField} type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required placeholder="000000"/></label>
+    <label>Six-digit email code<input name="otp" ref={otpField} type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required placeholder="000000"/></label>
     <p>Use only the code from Tech Titans. Never enter a bank or UPI code.</p>
     <button type="button" onClick={()=>run("Refreshing…",async()=>{await load(returning);setVerification(undefined)})}>
       {seconds?"Change email":"Change email or request another code"}</button>
@@ -207,7 +207,7 @@ export default function Registration() {
       <div className={styles.card}>
         <div className={styles.tabs}>
           <button disabled={!!busy} aria-pressed={panel==="apply"} onClick={()=>{if(panel!=="apply"){navigate("apply");void run("Loading…",load)}}}>New entry</button>
-          <button disabled={!!busy} aria-pressed={panel!=="apply"} onClick={()=>{if(!returning)openStatus()}}>Check status</button>
+          <button disabled={!!busy} aria-pressed={panel!=="apply"} onClick={()=>{if(panel==="apply")openStatus()}}>Check status</button>
         </div>
         {panel==="apply" && (!challenge || challenge.mode==="CLOSED") && <div><h2>{challenge?"Registration closed":"Event registration"}</h2>
           <p>{challenge?"You can still look up a saved entry.":"We’ll check that registration is open before you enter any details."}</p>
@@ -251,7 +251,7 @@ export default function Registration() {
               <button className={styles.action}>Verify and view status <ArrowRight size={19}/></button>
             </>:<>
               <h2>Check your registration</h2>
-              <p>Use the email you registered with to see your status or finish payment. For a team, use the team lead’s email.</p>
+              <p>Enter the team lead’s email to see your status or finish payment. Solo participants can use their own registered email.</p>
               <label>Registered email address<input type="email" name="lead" autoComplete="email" maxLength={140} required
                 value={leadEmail} onChange={e=>setLeadEmail(e.target.value)}/></label>
               {visual}
@@ -269,7 +269,7 @@ export default function Registration() {
           <h2>{waiting?"Registration saved":paid?"Registration confirmed":"Receipt submitted"}</h2>
           <p>{waiting?"Return any time with the team lead’s email under Check status. If you already paid, submit the existing receipt.":paid?"Tech Titans verified your payment. Save your registration ID for check-in.":"Tech Titans will verify the bank credit. Use the team lead’s email to check back. Do not pay again."}</p>
           {waiting && entry.mode==="LIVE" && !payment && <button className={styles.action} disabled={!!busy} onClick={()=>run("Verifying QR…",async()=>{const p=await api<Payment>("getPayment",code);await verifyPayment(p,entry);setPayment(p)})}>View QR and submit receipt <ArrowRight size={18}/></button>}
-          {waiting&&entry.mode!=="LIVE"&&<p>Payments are paused. Keep this code and contact Tech Titans.</p>}
+          {waiting&&entry.mode!=="LIVE"&&<p>Payments are paused. Contact Tech Titans with your registration ID if you have already paid.</p>}
           {payment&&waiting&&<form method="post" onSubmit={upload}>
             <div className={styles.pay}><h2>Pay {price(entry.total)} once</h2><p>Verify <strong>{payee}</strong> and <strong>{upi}</strong> in your payment app. If either differs, stop and call us.</p>
             <img src={payment.image} width="320" height="444" alt="Event QR for Sudalai S at sankarank1977-1@okaxis"/><a download="VISTARAX-UPI.webp" href={payment.image}>Save QR image</a></div>
