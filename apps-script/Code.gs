@@ -3,7 +3,8 @@
 const VX = {
   sheet: '__SHEET__', folder: '__FOLDER__', fee: 300,
   headers: ["Registration ID","Status","People","Fee (₹)","Submitted UTR","Receipt","Bank UTR","Credit (₹)","Confirm ID","Email status","Registered (IST)","Lead name","Lead email","Mobile","College","Department","Study year","Track","Team","Member 2","Member 3","Member 4","Access hash","Payment record","Verified (IST)"],
-  tracks: ["Artificial Intelligence","Web & App Development","Cybersecurity","FinTech & Smart Payments","Healthcare Technology","Sustainable Innovation","Open Innovation"]
+  tracks: ["Artificial Intelligence","Web & App Development","Cybersecurity","FinTech & Smart Payments","Healthcare Technology","Sustainable Innovation","Open Innovation"],
+  years: ['1st year','2nd year','3rd year','4th year','5th year','Postgraduate','Other']
 };
 const C = {id:0,status:1,size:2,due:3,utr:4,proof:5,bank:6,amount:7,confirm:8,
   mail:9,time:10,name:11,email:12,mobile:13,college:14,dept:15,year:16,
@@ -83,22 +84,28 @@ function qr_(p) {
     throw Error('Missing payee configuration');
   const file=private_(DriveApp.getFileById(p.QR_FILE_ID));
   if(file.getSize()>500000) throw Error('QR image too large');
-  const data=file.getBlob().getBytes(), mime=imageType_(data);
+  const data=file.getBlob().getBytes();
+  // Only the organizer's pinned QR may use the original WebP file.
+  const webp=data.length>40 && [82,73,70,70,87,69,66,80].every((b,i)=>data[i<4?i:i+4]===b);
+  const mime=webp?'image/webp':imageType_(data);
   return {pin:sha_(JSON.stringify([p.UPI_ID,p.RECEIVER,sha_(data),VX.fee])),
     image:'data:'+mime+';base64,'+Utilities.base64Encode(data), vpa:p.UPI_ID,name:p.RECEIVER};
+}
+function paymentWindow_(p) {
+  return p.DEADLINE ? Date.parse(p.DEADLINE)>Date.now() : p.UNTIL_CLOSED==='YES';
 }
 // Only run from the private editor after independently scanning and verifying the recipient.
 function pinVerifiedPayment_() {
   const props=PropertiesService.getScriptProperties();
   const p=props.getProperties();
-  if(p.MODE!=='CLOSED' || !(Date.parse(p.DEADLINE)>Date.now())) throw Error('Close intake and enter a future deadline first.');
+  if(p.MODE!=='CLOSED' || !paymentWindow_(p)) throw Error('Close intake and configure the payment window first.');
   const qr=qr_(p);
   if(p.APPROVED_PIN && p.APPROVED_PIN!==qr.pin) throw Error('Existing payment pin differs. Investigate before changing it.');
   props.setProperty('APPROVED_PIN',qr.pin);
 }
 function approvedQr_() {
   const p=PropertiesService.getScriptProperties().getProperties();
-  if(mode_()!=='LIVE' || !p.APPROVED_PIN || !(Date.parse(p.DEADLINE)>Date.now())) reject_('Payments are closed.');
+  if(mode_()!=='LIVE' || !p.APPROVED_PIN || !paymentWindow_(p)) reject_('Payments are closed.');
   const qr=qr_(p);
   if(qr.pin!==p.APPROVED_PIN) reject_('Payment details changed. Do not pay. Contact Tech Titans.');
   private_(DriveApp.getFolderById(VX.folder));
@@ -142,19 +149,25 @@ function email_(v) {
   if(!/^[a-z0-9][a-z0-9._%+'-]*@[a-z0-9.-]+\.[a-z]{2,}$/.test(e)) reject_('Check each email address.');
   return e;
 }
+function participant_(p) {
+  if(!p || typeof p.mobile!=='string'||!(/^[6-9][0-9]{9}$/).test(p.mobile))
+    reject_('Enter a 10-digit Indian mobile number for each participant.');
+  if(!VX.years.includes(p.year)) reject_('Choose a study year for every participant.');
+  return {name:field_(p.name,90),year:p.year,dept:field_(p.dept,80),college:field_(p.college,140),
+    mobile:p.mobile,email:email_(p.email)};
+}
 function validate_(p) {
   if(p.consent!==true||!VX.tracks.includes(p.track)||!Number.isInteger(p.size)||p.size<1||p.size>4||
      !Array.isArray(p.members)||p.members.length!==p.size-1) reject_('Check your team size, track and consent.');
-  if(typeof p.mobile!=='string'||!(/^[6-9][0-9]{9}$/).test(p.mobile)) reject_('Enter a 10-digit Indian mobile number.');
-  const lead=email_(p.email), emails=[lead];
+  const lead=participant_(p),people=p.members.map(participant_);
+  const emails=[lead.email,...people.map(m=>m.email)];
+  const mobiles=[lead.mobile,...people.map(m=>m.mobile)];
   const team=p.size===1?'':field_(p.team,70);
-  const members=p.members.map(m=>{
-    const mail=email_(m.email);
-    emails.push(mail);
-    return field_(m.name,90)+' | '+mail;
-  });
+  // The private Participants tab splits the same six fields in this order.
+  const members=people.map(m=>[m.name,m.year,m.dept,m.college,m.mobile,m.email].join(' | '));
   if(new Set(emails).size!==p.size) reject_('Use one distinct email per participant.');
-  return {emails,team,members,lead,name:field_(p.name,90),college:field_(p.college,140),dept:field_(p.dept,80),year:field_(p.year,30)};
+  if(new Set(mobiles).size!==p.size) reject_('Use one distinct phone number per participant.');
+  return {...lead,emails,mobiles,team,members,lead:lead.email};
 }
 function status_(r) {
   return {id:r[C.id],status:r[C.status],total:r[C.due],size:r[C.size],mode:mode_()};
@@ -176,12 +189,14 @@ function register(p) {
     if(typeof p.code!=='string'||!/^[a-f0-9]{32}$/.test(p.code)) reject_('Refresh the page for a private code.');
     const sheet=desk_(), rows=rows_(sheet), key=sha_(p.code);
     for(const r of rows) {
-      const emails=[r[C.email],...r.slice(C.member,C.key).map(m=>String(m).split(' | ').pop())];
+      const people=r.slice(C.member,C.key).filter(Boolean).map(m=>String(m).split(' | '));
+      const emails=[r[C.email],...people.map(fields=>fields[fields.length-1])];
+      const mobiles=[String(r[C.mobile]),...people.map(fields=>fields[4])];
       if(r[C.key]===key) {
         if (r[C.email]!==v.lead || r[C.size]!==p.size) reject_('An earlier submission was saved. Use Check an existing entry.');
         return status_(r);
       }
-      if(v.emails.some(e=>emails.includes(e))||String(r[C.mobile])===p.mobile||
+      if(v.emails.some(e=>emails.includes(e))||v.mobiles.some(m=>mobiles.includes(m))||
          (v.team&&v.team.toLowerCase()===String(r[C.team]).toLowerCase()))
         reject_('An entry conflicts with an existing registration. Use your saved code or contact Tech Titans.');
     }

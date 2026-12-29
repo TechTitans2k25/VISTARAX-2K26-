@@ -3,10 +3,16 @@ import { readFileSync, existsSync, readdirSync } from "node:fs";
 const out = "event-site/out";
 const root = "/VISTARAX-2K26-";
 const html = readFileSync(out + "/index.html", "utf8");
-const { deploymentId } = JSON.parse(readFileSync("event-site/registration.json"));
-const portal = deploymentId && "https://script.google.com/macros/s/" + deploymentId + "/exec";
+const { deploymentId, formId } = JSON.parse(readFileSync("event-site/registration.json"));
+const portal = formId ? "https://docs.google.com/forms/d/e/" + formId + "/viewform" : deploymentId && "https://script.google.com/macros/s/" + deploymentId + "/exec";
 assert.ok(!portal || html.includes('href="' + portal + '"'));
 if (!portal) assert.ok(html.includes("Registration is currently closed"));
+else {
+  assert.ok(html.includes("Register now") && html.includes("Open registration form"));
+  assert.doesNotMatch(html,/docs\.google\.com\/spreadsheets|drive\.google\.com|\/edit\b|[?&]entry\./i);
+  assert.equal(html.split('href="'+portal+'"').length-1,2);
+  assert.doesNotMatch(html,/Registration is currently closed|Registration and payments are closed/i);
+}
 const ids = new Set(Array.from(html.matchAll(/ id="([^"]+)"/g), m => m[1]));
 const links = [...html.matchAll(/<a\b[^>]* href="([^"]+)"/g)];
 assert(links.length >= 15);

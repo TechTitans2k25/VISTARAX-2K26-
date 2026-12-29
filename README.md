@@ -2,11 +2,20 @@
 
 TECH TITANS · Department of Information Technology · Dhanalakshmi Srinivasan University
 
-## GitHub Pages and Google registration
+## GitHub Pages and Google Forms
 
-[Public event website](https://techtitans2k25.github.io/VISTARAX-2K26-/) · [Organizer setup, registration and bank review](apps-script/README.md)
+[Event website](https://techtitans2k25.github.io/VISTARAX-2K26-/) · [Registration form](https://docs.google.com/forms/d/e/1FAIpQLSfMbYepDLsqebVI4VTsQWGvUbNijQ6Y23wr9oqftbSJ8v6GnQ/viewform)
 
-The active Pages workflow builds only `event-site/`. The fee is ₹300 per person, including the team leader. The sample QR is for demonstration only. The public site keeps registration closed until a tested Google web app deployment ID is configured. Use `apps-script/` for this deployment.
+The deployed website uses the public Google Forms responder ID in `event-site/registration.json`. All personal information, payment reference numbers and screenshot uploads go to the organizer's Google account. Use one submission per Google account for solo entries or teams of 2–4. The total fee is ₹300 per participant. The QR appears in the payment section of the form.
+
+### Organizer checks
+
+- Keep the linked Google Sheet and the upload folder restricted to the organizer. Keep response summaries and response editing off. Never commit registration records or receipt files.
+- Leave the raw response tab in its original order. Use the Registrations tab to review each team and Participants for the individual roster. Do not sort, delete or reorder the underlying responses. ID and confirmation checks use the response row. Use filter views for analysis. The review layout is sized for 2,500 entries. Extend the roster and review ranges before reaching this count.
+- Check the actual receiving bank account. Compare the credit date, amount, recipient, payer and 12-digit UTR with the entry. Treat screenshots only as supporting evidence. Resolve duplicate UTRs or repeated participants before approval.
+- Enter the bank UTR in H and credited rupees in I. Enter the matching registration ID in J last. The Sheet marks a matching row Confirmed. Contact the lead manually and update K. Forms does not automatically verify bank credits or send a payment confirmation.
+- To pause, turn off Accepting responses in the Google Form first, then clear the form ID and remove the fallback link from the root index. No end date is scheduled.
+- The Apps Script files are an inactive alternative. Do not connect that code to the formula-backed Forms workbook. It requires its own empty, private storage. Never publish the configured installer.
 
 ## Alternative self-hosted application
 

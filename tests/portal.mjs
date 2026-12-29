@@ -61,13 +61,22 @@ function input(size){
   return {size,challenge:id,answer:cache.get('check:visitor'+id),code:core.token_(),consent:true,
     name:'Leader '+size,email:'leader'+size+'@example.invalid',mobile:'981234567'+size,
     track:core.VX.tracks[0],team:'Team '+size,college:'College',dept:'IT',year:'2nd year',
-    members:Array.from({length:size-1},(_,i)=>({name:'Teammate '+i,email:'m'+size+i+'@example.invalid'}))};
+    members:Array.from({length:size-1},(_,i)=>({name:'Teammate '+i,email:'m'+size+i+'@example.invalid',
+      mobile:'96000000'+size+i,year:'3rd year',college:'Sample College',dept:'ECE'}))};
 }
+const team=input(3);
+for(const [key,value] of Object.entries({year:'0th year',name:'=TEXT()',mobile:'123',email:'abc',college:'x|y',dept:''})){
+  assert.throws(()=>core.validate_({...team,members:[{...team.members[0],[key]:value},team.members[1]]}));
+}
+assert.throws(()=>core.validate_({...team,mobile:team.members[0].mobile}));
+assert.throws(()=>core.validate_({...team,email:team.members[0].email}));
 const entries=[];
 for(let n=1;n<=4;n++){
   const p=input(n),r=ok(core.register({...p,fee:1,status:'Confirmed',total:1}));
   assert.equal(r.total,300*n);assert.equal(r.status,'Awaiting payment');assert.equal(r.id,ok(core.lookup(p.code)).id);
   assert(!JSON.stringify(r).includes(p.email));assert(!JSON.stringify(rows).includes(p.code));
+  p.members.forEach((m,i)=>assert.equal(rows[n-1][C.member+i],
+    [m.name,m.year,m.dept,m.college,m.mobile,m.email].join(' | ')));
   entries.push(p);
 }
 no(core.register(entries[0]));no(core.register(input(1)));no(core.register({...input(2),name:'=1+1'}));
@@ -94,5 +103,8 @@ quota=1;core.review_();core.review_();assert.equal(mails.length,1);assert.equal(
 assert.equal(ok(core.lookup(a.code)).status,'Confirmed');no(core.getPayment(a.code));
 props.DEADLINE='2000-01-01T10:00:00+05:30';no(core.getPayment(b.code));
 assert.equal(ok(core.getChallenge()).mode,'CLOSED');
+props.DEADLINE='';no(core.getPayment(b.code));
+props.UNTIL_CLOSED='YES';ok(core.getPayment(b.code));
+props.MODE='CLOSED';no(core.getPayment(b.code));
 assert(!locked);
 console.log('Portal simulation passed: 1–4 participants, separate private codes, consent, challenge, duplicates, sharing, QR pin, uploads, UTR, review, quota retry and deadline.');

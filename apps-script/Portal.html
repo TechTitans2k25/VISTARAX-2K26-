@@ -50,12 +50,12 @@ footer{margin-top:28px;text-align:center}#members .grid{margin-top:12px}
 </div>
 <div class="total"><span id="rate"></span><strong id="total" aria-live="polite"></strong></div>
 <label id="teamBox" hidden>Team name<input name="team" id="team" minlength="2" maxlength="70"></label>
-<fieldset><legend>Primary participant</legend>
+<fieldset id="lead"><legend>Participant 1 · Team lead</legend>
 <div class="grid">
 <label>Full name<input name="name" autocomplete="name" required minlength="2" maxlength="90"></label>
 <label>Email<input name="email" type="email" autocomplete="email" required maxlength="140"></label>
-<label>Mobile number<input name="mobile" type="tel" inputmode="numeric" required placeholder="10 digits" pattern="[6-9][0-9]{9}" maxlength="10"></label>
-<label>College or university<input name="college" required minlength="2" maxlength="140"></label>
+<label>Phone number<input name="mobile" type="tel" autocomplete="tel-national" inputmode="numeric" required placeholder="10-digit mobile number" pattern="[6-9][0-9]{9}" maxlength="10"></label>
+<label>College or university name<input name="college" required minlength="2" maxlength="140"></label>
 <label>Department<input name="dept" required minlength="2" maxlength="80"></label>
 <label>Year of study<select name="year" required><option value="">Select year</option><option>1st year</option><option>2nd year</option><option>3rd year</option><option>4th year</option><option>5th year</option><option>Postgraduate</option><option>Other</option></select></label>
 </div></fieldset>
@@ -130,21 +130,22 @@ function totals(){
   }
 }
 for(let i=2;i<=4;i++){
-  const f=document.createElement('fieldset');f.id='member'+i;
-  f.innerHTML='<legend>Participant '+i+'</legend><div class="grid"><label>Full name<input required minlength="2" maxlength="90" name="name'+i+'"></label><label>Email<input type="email" required maxlength="140" name="email'+i+'"></label></div>';
+  const f=$('lead').cloneNode(true);f.id='member'+i;
+  f.querySelector('legend').textContent='Participant '+i;
+  f.querySelectorAll('[name]').forEach(el=>{el.name+=i;el.autocomplete='off';});
   $('members').append(f);
 }
 async function start(){
   challenge=await call('getChallenge');
   if(challenge.mode==='CLOSED'){show('closed');return;}
   if($('track').options.length===1) challenge.tracks.forEach(t=>$('track').add(new Option(t,t)));
-  $('notice').textContent=challenge.mode==='LIVE'?'Save your entry first. Your seat is confirmed only after bank verification.':'Pre-registration only. The sample QR cannot accept payments. Save your code and return when the organizers announce payment opening.';
+  $('notice').textContent=challenge.mode==='LIVE'?'Registration is open. Save your entry to see the payment QR. Your seat is confirmed after bank verification.':'Registration is open. Payments are paused. Save your access code to return when payment opens.';
   $('challenge').src=challenge.image;$('answer').value='';
   totals();show('join');
 }
 function display(r){
   show('entry');entryId=r.id;
-  $('heading').textContent=r.status;
+  $('heading').textContent=r.mode==='PRE_REGISTER'&&r.status==='Awaiting payment'?'Registration saved':r.status;
   $('summary').textContent=r.id+' · '+r.size+' participant'+(r.size===1?'':'s')+' · '+inr(r.total);
   $('saved').textContent=code;
   const waiting=r.status==='Awaiting payment';
@@ -162,7 +163,13 @@ $('details').onsubmit=e=>{
   run(async()=>{
     const form=new FormData($('details')),p=Object.fromEntries(form);
     p.size=Number(p.size);p.members=[];p.consent=p.agree==='on';
-    for(let i=2;i<=p.size;i++)p.members.push({name:p['name'+i],email:p['email'+i]});
+    for(let i=2;i<=p.size;i++){
+      const member={};
+      for(const key of ['name','year','dept','college','mobile','email']){
+        member[key]=p[key+i];delete p[key+i];
+      }
+      p.members.push(member);
+    }
     if(!draft) draft=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
     p.code=draft;p.challenge=challenge.id;
     let r;

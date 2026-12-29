@@ -203,13 +203,13 @@ export function LandingPage({ data }: { data: PublicEventData }) {
             <div className="mt-7 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center lg:justify-start">
               <MagneticButton className="w-full sm:w-auto">
                 <a
-                  href="#tracks"
+                  href={registrationUrl || "#tracks"} rel="noreferrer"
                   className="animate-shimmer group inline-flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-2xl px-7 py-3.5 font-display text-sm font-bold uppercase tracking-[0.14em] text-white shadow-xl transition-transform hover:scale-[1.03] sm:w-auto"
                   style={{
                     background: "linear-gradient(115deg, var(--accent-1), var(--accent-2), var(--accent-1))",
                   }}
                 >
-                  <span>Explore tracks</span>
+                  <span>{registrationUrl ? "Register now" : "Explore tracks"}</span>
 
                 </a>
               </MagneticButton>
@@ -223,7 +223,7 @@ export function LandingPage({ data }: { data: PublicEventData }) {
               </a>
             </div>
 
-              <a className="mt-5 inline-block text-sm font-semibold text-[var(--text-secondary)] underline underline-offset-4" href="#registration">{registrationUrl ? "Registration and payment details · ₹300 per person" : "Registration is currently closed · View fees"}</a>
+              <a className="mt-5 inline-block text-sm font-semibold text-[var(--text-secondary)] underline underline-offset-4" href="#registration">{registrationUrl ? "Registration open · ₹300 per person" : "Registration is currently closed · View fees"}</a>
 
           </motion.div>
 
@@ -699,11 +699,11 @@ export function LandingPage({ data }: { data: PublicEventData }) {
               {eventName}
             </span>
             <h2 className="mt-3 font-display text-3xl font-bold sm:text-5xl">
-              {registrationUrl ? <>Registration <span className="text-gradient-cyber">portal</span></> : <>Registration is <span className="text-gradient-cyber">closed</span></>}
+              {registrationUrl ? <>Register for <span className="text-gradient-cyber">VISTARAX</span></> : <>Registration is <span className="text-gradient-cyber">closed</span></>}
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-sm text-[var(--text-secondary)]">
               {registrationUrl
-                ? "Check availability and fees in the Tech Titans Google portal. Before paying, match the UPI ID and receiver name with the college announcement. If they differ, stop and contact the organizers."
+                ? "Sign in with Google and submit one form for your team. Have each person’s name, year, department, college, email and phone ready. Pay the team total once in the form, then submit your UTR and receipt. The organizer will check the bank credit."
                 : "We’re not accepting entries or payments yet. Please wait for the official announcement from Tech Titans before sending money or sharing personal details."}
             </p>
             <FeePanel portal={registrationUrl} />
@@ -713,7 +713,7 @@ export function LandingPage({ data }: { data: PublicEventData }) {
                 className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl px-8 py-3.5 font-display text-sm font-bold uppercase tracking-[0.14em] text-white shadow-xl"
                 style={{ background: "linear-gradient(115deg, var(--accent-1), var(--accent-2))" }}
               >
-                {registrationUrl ? "Open Google portal" : "Read the FAQ"}
+                {registrationUrl ? "Open registration form" : "Read the FAQ"}
               </a>
               <a
                 href="#home"

@@ -33,7 +33,7 @@ export function MobileDock() {
           style={{ background: "linear-gradient(120deg, var(--accent-1), var(--accent-2))" }}
         >
           <Rocket className="h-4 w-4" />
-          <span className="mt-0.5">Status</span>
+          <span className="mt-0.5">Register</span>
         </a>
         <a
           href="#timeline"
