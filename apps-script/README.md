@@ -1,6 +1,6 @@
 # VISTARAX website service
 
-GitHub Pages serves the entire registration interface at `/VISTARAX-2K26-/registration/`. The Apps Script web app returns JSON. It does not serve a registration form. The old Portal.html file is unused.
+GitHub Pages serves the entire registration interface at `/VISTARAX-2K26-/registration/`. The public registration endpoint returns JSON. The owner dashboard uses HTML Service. It does not serve a registration form. The old Portal.html file is unused.
 
 ## Organizer controls
 
@@ -28,3 +28,27 @@ The deployed service is already configured. To rebuild on a separate test accoun
 2. Use a standalone Apps Script project running as the owner. In the private editor, run setup_ once using a temporary wrapper such as `function initializeWebsite() { setup_() }`. For a fresh approved live deployment, call openRegistration_ from that wrapper only after checking the recipient, image and collection window. Remove the wrapper and save before deployment.
 3. Deploy the web app as the owner with access set to Anyone. Only the HTTP endpoint should accept public access. For updates use Manage deployments and choose a new version for the same deployment. Store the published deployment ID in event-site/registration.json. Keep the Sheet, project and receipt folder private.
 4. Check the live registration page from GitHub Pages, the displayed totals and the owner-only storage. Verify the QR with a UPI app before sharing. Never send funds for a test.
+
+
+## Team lead email verification and organizer dashboard
+
+Build the private script using pack-portal.mjs. This includes Admin.html in the same Apps Script file.
+Deploy the compatible Pages frontend before changing the existing web app version. Replace the code
+in the same private project, preserving its script properties, owner, deployment ID and review trigger.
+Use Deploy → Manage deployments → Edit → New version. Do not leave older public web apps pointing
+to the same sheet with write access. Test the updated /exec endpoint and the owner view.
+
+New teams request an email code after the visual check. Only the team lead is verified.
+The script requires a matching six-digit code in the same browser, expires it after ten minutes,
+and consumes it on verification. After five failed guesses or cache eviction a fresh code is needed.
+A resend needs a new visual challenge. Mail delivery and confirmation share the Google account quota.
+When five recipients or fewer remain, new code delivery pauses to reserve confirmation capacity.
+Existing private codes continue to work. If saving times out, check status before retrying.
+
+Open the deployed web app URL with ?view=admin while signed in as the sheet owner.
+Use a single-account browser profile. Anonymous or unavailable Google identities fail closed.
+Use Refresh data to see the latest records, filter Under review and open the private receipt.
+After independently verifying the incoming bank credit, enter the UTR and amount from the bank
+and confirm the match. This fills H–J only. The scheduled review handles confirmation and mail.
+A queued match is included in Under review until processed. The dashboard session expires after
+30 minutes or earlier if evicted from cache. Close the tab after use.

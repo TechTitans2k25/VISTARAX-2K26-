@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<title>VISTARAX · Organizer desk</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#191937;background:#f4f5fa;font:15px/1.5 system-ui,sans-serif}
+header{background:#191735;color:white}header>div,main{width:min(1180px,94%);margin:auto}
+header>div,.bar,.tools,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header>div{padding:18px 0}header strong{font-size:20px;letter-spacing:-.7px}header b{color:#b3a2ff}
+header span,small{font-size:13px;color:#63647b}header span{color:#e3dcff}
+h1,h2{letter-spacing:-.045em;line-height:1.1;margin:0}h1{font-size:clamp(30px,4vw,42px)}h2{font-size:25px}
+.bar{margin:32px 0 20px}.bar small{display:block;margin-top:9px}
+#metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}
+article,section,dialog{background:white;border:1px solid #e1e1ef;border-radius:17px;box-shadow:0 3px 10px #14153b06}
+article{padding:20px}article strong{display:block;font-size:clamp(22px,3vw,32px);letter-spacing:-1px;font-variant-numeric:tabular-nums}
+article:last-child{background:#ede9fe;color:#4820ae}
+button,input,select,a{font:inherit;border-radius:9px;padding:10px 14px;min-height:43px}
+input,select{border:1px solid #cccdde;background:white;min-width:0;color:inherit}
+button,a{cursor:pointer;color:#4f2bad;background:#efecff;border:0;text-decoration:none;font-weight:600}
+.primary{background:#5c37c8;color:white}button:disabled{opacity:.55;cursor:default}button:hover:enabled,a:hover{filter:brightness(.94)}
+:focus-visible{outline:3px solid #8460ec;outline-offset:2px}
+.tools,nav{padding:18px}#search{flex:1;min-width:180px}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:14px}th{font-size:12px;background:#f6f6fc;color:#545374}
+td,th{padding:14px 18px;border-block:1px solid #ededf5}td small{display:block;margin-top:3px}td:first-child{overflow-wrap:anywhere;max-width:310px}
+td button{padding:7px 12px;min-height:36px}td span{display:inline-block;border-radius:30px;padding:5px 10px;font-size:12px;white-space:nowrap;background:#eef1fa}
+.review{background:#fff3d9;color:#844607}.done{background:#daf5e9;color:#146145}
+dialog{width:min(480px,95%);max-height:92dvh;padding:26px;color:inherit;overflow:auto}dialog::backdrop{background:#17133399}
+dialog .bar{margin:0 0 12px}dialog p{overflow-wrap:anywhere}dialog a{display:inline-block}dialog small{display:block}
+label{display:block;margin:16px 0}form input:not([type=checkbox]){width:100%;display:block;margin-top:4px}
+input[type=checkbox]{width:18px;height:18px;min-height:0;vertical-align:middle}form button{width:100%}
+[role=alert]{color:#9e2646}#notice{color:#433a80}footer{padding:20px 0 42px;color:#5a5c78;font-size:13px}
+@media(max-width:760px){#metrics{grid-template-columns:repeat(2,1fr);gap:8px}article{padding:13px}.tools>*{width:100%}
+thead{display:none}tr{display:grid;grid-template-columns:1fr auto;padding:14px 12px;border-bottom:1px solid #eee}td{border:0;padding:4px}
+td:first-child{grid-column:span 2;max-width:none}td:nth-child(3),td:last-child{text-align:right}td:nth-child(4){align-self:center}}
+</style></head>
+<body>
+<header><div><strong>VISTARA<b>X</b> 2K26</strong><span>TECH TITANS &nbsp; / &nbsp; ORGANIZER ONLY</span></div></header>
+<main>
+<div class="bar"><div><h1>Registration desk</h1><small id="meta">Loading private records…</small></div>
+<button class="primary" id="refresh">Refresh data</button></div>
+<div id="metrics"></div>
+<p role="status" id="notice"></p>
+<section aria-label="Team records">
+<div class="tools">
+<input type="search" id="search" aria-label="Search registrations" placeholder="Search team, lead, college, ID or UTR">
+<select id="filter" aria-label="Registration status"><option value="">All registrations</option><option>Under review</option><option>Awaiting payment</option><option>Confirmed</option></select>
+</div>
+<table><thead><tr><th>Team / lead</th><th>People</th><th>Fee</th><th>Status</th><th>Details</th></tr></thead><tbody id="rows"></tbody></table>
+<nav><small id="count"></small><div><button id="prev">Previous</button> <button id="next">Next</button></div></nav>
+</section>
+<footer>Compare the bank credit with the submitted receipt before approving. The scheduled review checks matches every five minutes. Refresh to see updates. Close this tab when finished.</footer>
+</main>
+<dialog id="detail" aria-labelledby="title">
+<div class="bar"><h2 id="title">Payment review</h2><button id="close">Close</button></div>
+<div id="info"></div>
+<form id="match" autocomplete="off">
+<label>UTR from bank statement<input required name="utr" inputmode="numeric" maxlength="12" pattern="[0-9]{12}" placeholder="12 digits"></label>
+<label>Amount credited (₹)<input required name="amount" type="number" min="1" step="1"></label>
+<label><input required type="checkbox" name="checked"> I verified the credit, payer, date and recipient in the receiving bank account.</label>
+<button class="primary" id="save">Submit bank match</button>
+</form>
+<p role="alert" id="error"></p>
+</dialog>
+<script>
+'use strict';
+const ticket='__TICKET__', by=id=>document.getElementById(id);
+let data=[],page=0,current=null,busy=false;
+const money=n=>'₹'+n.toLocaleString('en-IN');
+function add(parent,tag,value,cls){
+  const el=document.createElement(tag);
+  if(value!=null)el.textContent=value;
+  if(cls)el.className=cls;
+  parent.append(el);return el;
+}
+function draw(){
+  const query=by('search').value.toLowerCase().trim(), filter=by('filter').value;
+  const found=data.filter(r=>(!filter||r.status===filter)&&[r.id,r.team,r.lead,r.college,r.utr].some(v=>v.toLowerCase().includes(query)));
+  const body=by('rows');body.replaceChildren();
+  const start=page*15,end=Math.min(start+15,found.length);
+  for(const r of found.slice(start,end)){
+    const tr=add(body,'tr'),name=add(tr,'td');
+    add(name,'strong',r.team);add(name,'small',r.id+' · '+r.lead);
+    add(tr,'td',r.size+(r.size===1?' person':' people'));add(tr,'td',money(r.total));
+    const pending=r.status==='Under review';
+    add(add(tr,'td'),'span',pending&&r.queued?'Match queued':r.status,pending?'review':r.status==='Confirmed'?'done':'');
+    add(add(tr,'td'),'button',pending&&!r.queued?'Review':'View').onclick=()=>openDetails(r);
+  }
+  by('count').textContent=found.length?(start+1)+'–'+end+' of '+found.length:'No matching registrations';
+  by('prev').disabled=!page;by('next').disabled=end>=found.length;
+}
+function openDetails(r){
+  if(busy)return;
+  current=r;
+  by('match').reset();by('error').textContent='';
+  const box=by('info');box.replaceChildren();
+  add(box,'strong',r.team+' · '+money(r.total));add(box,'small',r.id+' · '+r.status);
+  add(box,'p',r.lead+' · '+r.college+' · '+r.track);
+  add(box,'small','Registered '+r.time+' IST');
+  if(r.utr)add(box,'p','Submitted UTR: '+r.utr);
+  if(r.proof&&/^https:\/\/drive\.google\.com\//.test(r.proof)){
+    const a=add(box,'a','Open private receipt ↗');a.href=r.proof;a.target='_blank';a.rel='noopener noreferrer';
+  }
+  if(r.mail)add(box,'p','Confirmation email: '+r.mail);
+  if(r.queued&&r.status==='Under review')add(box,'p','A bank match is queued. Check the sheet if the next review does not confirm it.');
+  by('match').hidden=r.status!=='Under review'||r.queued||!r.proof;
+  by('detail').showModal();
+}
+function request(match=null){
+  if(busy)return;
+  busy=true;
+  by('refresh').disabled=by('save').disabled=by('close').disabled=true;
+  const feedback=by(match?'error':'notice');
+  feedback.textContent=match?'Submitting bank match…':'Updating…';
+  function finish(result){
+    busy=false;
+    by('refresh').disabled=by('save').disabled=by('close').disabled=false;
+    if(!result||!result.ok){
+      feedback.textContent=result?.error||'Connection interrupted. Refresh before trying again.';
+      if(!match){data=[];by('metrics').replaceChildren();by('meta').textContent='Unable to load records';draw()}
+      return;
+    }
+    if(match){by('detail').close();current=null;request();return}
+    const d=result.data;data=d.items.reverse();page=0;
+    by('meta').textContent=d.mode+' · Updated '+d.time+' IST · '+d.quota+' email recipients left today';
+    const confirmed=data.filter(r=>r.status==='Confirmed'),m=by('metrics');m.replaceChildren();
+    for(const [k,v] of [['Teams',data.length],['Participants',data.reduce((n,r)=>n+r.size,0)],['Under review',data.filter(r=>r.status==='Under review').length],['Verified fees',money(confirmed.reduce((n,r)=>n+r.total,0))]]){
+      const tile=add(m,'article');add(tile,'small',k);add(tile,'strong',v);
+    }
+    feedback.textContent=confirmed.length+' confirmed teams · '+data.filter(r=>r.status==='Awaiting payment').length+' awaiting payment';
+    draw();
+  }
+  google.script.run.withSuccessHandler(finish).withFailureHandler(()=>finish(null)).organizerDesk(ticket,match);
+}
+by('match').onsubmit=e=>{
+  e.preventDefault();
+  const f=new FormData(e.target);
+  request({id:current.id,utr:f.get('utr'),amount:Number(f.get('amount')),checked:f.has('checked')});
+};
+by('close').onclick=()=>by('detail').close();
+by('detail').oncancel=e=>{if(busy)e.preventDefault()};
+by('refresh').onclick=()=>request();
+by('search').oninput=by('filter').onchange=()=>{page=0;draw()};
+by('next').onclick=()=>{page++;draw()};by('prev').onclick=()=>{page--;draw()};
+setTimeout(()=>{document.body.textContent="Session expired. Reload to sign in again.";data=[];current=null},1800000);
+request();
+</script></body></html>

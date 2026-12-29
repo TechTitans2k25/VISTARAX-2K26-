@@ -12,7 +12,7 @@ const contact = "9791557351";
 const price = (n: number) => "₹" + n.toLocaleString("en-IN");
 const years = ["1st year","2nd year","3rd year","4th year","5th year","Postgraduate","Other"];
 const token = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2,"0")).join("");
-type Challenge = {id: string; mode: string; image: string; fee: number; tracks: string[]};
+type Challenge = {emailOtp?: boolean; id: string; mode: string; image: string; fee: number; tracks: string[]};
 type Entry = {id: string; status: string; mode: string; size: number; total: number};
 type Payment = {image: string; name: string; vpa: string; total: number; pin: string};
 type Panel = "apply" | "check" | "entry";
@@ -49,6 +49,17 @@ export default function Registration() {
   const [code,setCode]=useState(""),[copied,setCopied]=useState(false);
   const browser=useRef(""),draft=useRef(""),lock=useRef(false),started=useRef(false);
   const answer=useRef<HTMLInputElement>(null);
+  const [verification,setVerification]=useState<{request:string;email:string;sent:number}>();
+  const [seconds,setSeconds]=useState(0);
+  const otpField=useRef<HTMLInputElement>(null);
+  useEffect(()=>{
+    if(!verification)return;
+    const tick=()=>setSeconds(Math.max(0,60-Math.floor((Date.now()-verification.sent)/1000)));
+    tick();
+    const timer=window.setInterval(tick,1000);
+    return ()=>window.clearInterval(timer);
+  },[verification]);
+  useEffect(()=>{if(verification&&!busy)otpField.current?.focus()},[verification,busy]);
   const navigate=(next:Panel)=>{
     if(next==="apply"){
       draft.current="";
@@ -57,6 +68,7 @@ export default function Registration() {
       setSize(1);
     }
     if(next!=="entry")setEntry(undefined);
+    setVerification(undefined);
     setPanel(next); setPayment(undefined);setCopied(false);setError("");
     window.scrollTo({top:0,behavior:"instant"});
   };
@@ -103,16 +115,36 @@ export default function Registration() {
   function submit(ev:FormEvent<HTMLFormElement>){
     ev.preventDefault();const form=new FormData(ev.currentTarget);
     const people=Array.from({length:size},(_,i)=>Object.fromEntries(["name","email","year","mobile","college","dept"].map(k=>[k,String(form.get(k+i)||"").trim()])));
-    void run("Saving your entry…",async()=>{
+    const email=people[0].email.toLowerCase();
+    const sending=challenge?.emailOtp&&!verification;
+    void run(sending?"Sending email code…":"Saving your entry…",async()=>{
       if(new Set(people.map(p=>p.email.toLowerCase())).size!==size||new Set(people.map(p=>p.mobile)).size!==size)
         throw Error("Each participant needs a different email and mobile number.");
+      if(sending){
+        try{
+          const response=await api<{request:string}>("sendOtp",{email,consent:form.has("consent"),
+            challenge:challenge?.id,answer:form.get("answer")});
+          if(!/^[a-f0-9]{32}$/.test(response.request))throw Error("Could not send code. Please try again.");
+          setSeconds(60);setVerification({email,request:response.request,sent:Date.now()});
+        }catch(err){await load().catch(()=>{});throw err}
+        return;
+      }
+      if(verification && email!==verification.email)throw Error("The email changed. Request a new code.");
       if(!draft.current)draft.current=token();
       const key=draft.current;
       try{
         const r=await api<Entry>("register",{...people[0],members:people.slice(1),team:form.get("team")||"",size,
-          track:form.get("track"),consent:form.has("consent"),code:key,challenge:challenge?.id,answer:form.get("answer")});
+          track:form.get("track"),consent:form.has("consent"),code:key,challenge:challenge?.id,answer:form.get("answer"),
+          request:verification?.request,otp:form.get("otp")});
         show(r,key);draft.current="";
-      }catch(e){setCode(key);await load().catch(()=>{});throw e}
+      }catch(e){
+        setCode(key);
+        if(!verification)await load().catch(()=>{});
+        if(verification && e instanceof Error && /email code|attempt limit/i.test(e.message)){
+          setCode("");draft.current="";
+        }
+        throw e;
+      }
     });
   }
   const check=(key:string)=>run("Checking your entry…",async()=>show(await api<Entry>("lookup",key),key));
@@ -160,15 +192,26 @@ export default function Registration() {
                 <label>Year of study<select name={"year"+i} defaultValue="" required><option value="" disabled>Choose year</option>{years.map(y=><option key={y}>{y}</option>)}</select></label>
                 <label>Department<input name={"dept"+i} minLength={2} maxLength={80} required/></label>
                 <label>College or university<input name={"college"+i} minLength={2} maxLength={140} required/></label>
-                <label>Email address<input name={"email"+i} type="email" autoComplete={i?"off":"email"} maxLength={140} required/></label>
+                <label>Email address<input name={"email"+i} readOnly={i===0&&!!verification} type="email" autoComplete={i?"off":"email"} maxLength={140} required/></label>
                 <label>Mobile number<input name={"mobile"+i} type="tel" inputMode="numeric" autoComplete="off" pattern="[6-9][0-9]{9}" title="10-digit Indian mobile number" placeholder="10 digits" maxLength={10} required/></label>
               </div>
             </fieldset>)}
             <label className={styles.consent}><input type="checkbox" name="consent" required/>I have everyone’s permission to share these details and the receipt with Tech Titans for registration, payment checks and event updates. Records are kept in private Google Sheets and Drive.</label>
+            {verification?<div className={styles.otp}>
+              <h2>Check your email</h2>
+              <p role="status">We sent a six-digit code to <strong>{verification.email}</strong>. It expires in 10 minutes. Check spam if you don’t see it.</p>
+              <label>Registration email code<input name="otp" ref={otpField} type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required placeholder="000000"/></label>
+              <p>Use only the code from Tech Titans. Never enter a bank or UPI code.</p>
+              <button type="button" onClick={()=>run("Refreshing…",async()=>{await load();setVerification(undefined)})}>
+                {seconds?"Change email":"Change email or request another code"}</button>
+              {seconds>0&&<small>Resend available in {seconds}s. A new visual check is required.</small>}
+            </div>:<>
             <div className={styles.verify}><img src={challenge.image} width="154" height="52" alt="Five-digit verification code"/><button type="button" onClick={()=>run("Refreshing…",load)} aria-label="Refresh verification code"><RefreshCw size={18}/></button>
             <label>Enter the five digits<input ref={answer} type="text" name="answer" autoComplete="off" inputMode="numeric" maxLength={5} pattern="[0-9]{5}" required/></label></div>
             <p>Code expires in 10 minutes. Refresh it or call us for assistance.</p>
-            <button className={styles.action}>Save and continue <ArrowRight size={19}/></button>
+            {challenge.emailOtp&&<p>We’ll email a six-digit code to the team lead before saving the registration.</p>}
+            </>}
+            <button className={styles.action}>{verification?"Verify email and save":challenge.emailOtp?"Send email code":"Save and continue"} <ArrowRight size={19}/></button>
           </fieldset>
         </form>}
         {panel==="check"&&<form method="post" onSubmit={e=>{e.preventDefault();void check(code.trim().toLowerCase())}}>

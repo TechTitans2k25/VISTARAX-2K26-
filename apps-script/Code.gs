@@ -13,7 +13,8 @@ const C = {id:0,status:1,size:2,due:3,utr:4,proof:5,bank:6,amount:7,confirm:8,
 function json_(result) {
   return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
 }
-function doGet() {
+function doGet(e) {
+  if(e && e.parameter && e.parameter.view==='admin')return adminPage_();
   return json_({service:'VISTARAX 2K26',version:1});
 }
 // The public web app executes as its owner. Never dispatch a caller-supplied
@@ -29,6 +30,7 @@ function doPost(e) {
     browserId_=msg.browser;
     switch(msg.action) {
       case 'getChallenge': out=getChallenge(); break;
+      case 'sendOtp': out=sendOtp_(msg.data); break;
       case 'register': out=register(msg.data); break;
       case 'lookup': out=lookup(msg.data); break;
       case 'getPayment': out=getPayment(msg.data); break;
@@ -155,7 +157,7 @@ function getChallenge() {
     }).join('');
     const svg='<svg xmlns="http://www.w3.org/2000/svg" width="192" height="64"><rect width="100%" height="100%" fill="#fff"/><g stroke="#35115b" stroke-width="4">'+paths+'</g></svg>';
     CacheService.getScriptCache().put('check:'+browserId_+id,answer,600);
-    return {mode,id,tracks:VX.tracks,fee:VX.fee,image:'data:image/svg+xml;base64,'+Utilities.base64Encode(svg)};
+    return {mode,id,emailOtp:true,tracks:VX.tracks,fee:VX.fee,image:'data:image/svg+xml;base64,'+Utilities.base64Encode(svg)};
   });
 }
 function check_(p) {
@@ -211,8 +213,8 @@ function register(p) {
   return safe_(()=>locked_(()=>{
     throttle_('registration',8);
     if(mode_()==='CLOSED') reject_('Registration is closed.');
-    check_(p);
     const v=validate_(p);
+    consumeOtp_(p,v.lead);
     if(typeof p.code!=='string'||!/^[a-f0-9]{32}$/.test(p.code)) reject_('Refresh the page for a private code.');
     const sheet=desk_(), rows=rows_(sheet), key=sha_(p.code);
     for(const r of rows) {
@@ -284,7 +286,7 @@ function submitReceipt(p) {
   }));
 }
 
-// Only the owner's private scheduled trigger can process bank matches.
+// The scheduled review processes owner-entered bank matches.
 function review_() {
   return locked_(()=>{
     const sh=desk_(), rows=rows_(sh);
@@ -317,5 +319,109 @@ function review_() {
         sh.getRange(n,11).setValue('Check outbox');
       }
     }
+  });
+}
+
+// Public mail requests require a fresh visual challenge. The server is the
+// only authority for new registrations, even with a cached or custom client.
+function mailbox_(e) {
+  const [user,domain]=e.split('@');
+  return /^(gmail|googlemail)\.com$/.test(domain) ?
+    user.split('+')[0].replace(/\./g,'')+'@gmail.com' : e;
+}
+function sendOtp_(p) {
+  return safe_(()=>locked_(()=>{
+    if(mode_()==='CLOSED') reject_('Registration is closed.');
+    if(!p || p.consent!==true) reject_('Consent is required.');
+    throttle_('otp',4);
+    check_(p);
+    const email=email_(p.email), cache=CacheService.getScriptCache(), now=Date.now();
+    const target=sha_(mailbox_(email)), key='otp:'+target;
+    const bucket='delivery:'+target, global='delivery:window:'+Math.floor(now/300000);
+    const n=Number(cache.get(bucket)||0), total=Number(cache.get(global)||0);
+    if(cache.get('wait:'+target)) reject_('Please wait a minute before requesting another email code.');
+    if(n>=4 || total>=40) reject_('Too many requests. Try again in 15 minutes.');
+    if(MailApp.getRemainingDailyQuota()<=5)
+      reject_('Email verification is temporarily unavailable. Please contact Tech Titans or try later.');
+    const request=token_();
+    const digits=String(parseInt(sha_(token_()+token_()).slice(0,12),16)%1000000).padStart(6,'0');
+    const state={request,browser:browserId_,digest:sha_(request+email+digits),tries:0,until:now+600000};
+    cache.put(bucket,String(n+1),900);
+    cache.put(global,String(total+1),305);
+    cache.put('wait:'+target,'1',60);
+    cache.put(key,JSON.stringify(state),600);
+    try {
+      MailApp.sendEmail({to:email,name:'Tech Titans',subject:'VISTARAX 2K26 • Verify your registration email',
+        body:'Your VISTARAX registration code is '+digits+'. It expires in 10 minutes.\n\nEnter this code only on the VISTARAX registration page in the same browser. Never share it. It does not confirm payment. If you did not request it, ignore this email.'});
+    } catch(e) {
+      cache.remove(key);
+      reject_('Email delivery failed. Check your address and try again after one minute.');
+    }
+    return {request};
+  }));
+}
+function consumeOtp_(p,email) {
+  const cache=CacheService.getScriptCache(), key='otp:'+sha_(mailbox_(email));
+  const state=JSON.parse(cache.get(key)||'null');
+  if(!state || state.until<=Date.now() || !state.request || state.request!==p.request ||
+     state.browser!==browserId_) reject_('Request a new email code in this browser.');
+  // Remove first so a failed cache write cannot extend the attempt limit.
+  cache.remove(key);
+  if(typeof p.otp!=='string'||!/^\d{6}$/.test(p.otp)||sha_(state.request+email+p.otp)!==state.digest) {
+    if(++state.tries>=5) reject_('Attempt limit reached. Request a new email code.');
+    cache.put(key,JSON.stringify(state),Math.max(1,Math.ceil((state.until-Date.now())/1000)));
+    reject_('Incorrect email code. '+(5-state.tries)+' attempts left.');
+  }
+}
+
+// Only serve the dashboard to the authenticated spreadsheet owner. Never use
+// the effective identity alone, since anonymous requests run as the deployer.
+function owner_() {
+  const active=Session.getActiveUser().getEmail();
+  if(!active || active!==Session.getEffectiveUser().getEmail()) reject_('Organizer access required.');
+  return desk_(); // checks the actual file owner and sharing settings too
+}
+function adminPage_() {
+  try {
+    owner_();
+    const ticket=token_();
+    CacheService.getScriptCache().put('desk:'+ticket,'1',1800);
+    const html=/*ADMIN_HTML*/'';
+    return HtmlService.createHtmlOutput(html.replace('__TICKET__',ticket))
+      .setTitle('VISTARAX • Organizer desk').addMetaTag('viewport','width=device-width, initial-scale=1');
+  } catch(e) {
+    return HtmlService.createHtmlOutput('<h2>Organizer access required</h2><p>Open this link with the Google account that owns the private registration sheet.</p>');
+  }
+}
+// Calls from the owner HTML use google.script.run. No HTTP action dispatches here.
+function organizerDesk(ticket,match) {
+  return safe_(()=>{
+    if(typeof ticket!=='string'||!/^[a-f0-9]{32}$/.test(ticket)||
+       CacheService.getScriptCache().get('desk:'+ticket)!=='1') reject_('Session expired. Reload the dashboard.');
+    const sh=owner_();
+    if(match) return locked_(()=>{
+      const rows=rows_(sh), i=rows.findIndex(row=>row[C.id]===match.id);
+      if(i<0 || !/^VX-[0-9A-F]{14}$/.test(match.id) || match.checked!==true)
+        reject_('Select a registration and verify the bank credit.');
+      const r=rows[i], range=sh.getRange(i+6,2,1,VX.headers.length);
+      if(r[C.status]!=='Under review'||!r[C.payment]||!r[C.proof]||r[C.confirm]||r[C.bank]||r[C.amount]||
+         r[C.mail]||range.getFormulas()[0].some(Boolean)||
+         JSON.stringify(range.getValues()[0])!==JSON.stringify(r)) reject_('Record changed or already reviewed. Refresh the dashboard.');
+      if(typeof match.utr!=='string'||!/^\d{12}$/.test(match.utr)||/^0+$/.test(match.utr)||
+         match.utr!==String(r[C.utr])||![1,2,3,4].includes(r[C.size])||
+         match.amount!==r[C.due]||match.amount!==VX.fee*r[C.size]||
+         rows.some((x,j)=>j!==i&&(String(x[C.utr])===match.utr||String(x[C.bank])===match.utr||x[C.id]===match.id)))
+        reject_('Bank reference or amount does not match a unique pending payment.');
+      sh.getRange(i+6,8).setNumberFormat('@');
+      sh.getRange(i+6,8,1,3).setValues([[match.utr,match.amount,match.id]]);
+      return {queued:true};
+    });
+    const items=rows_(sh).filter(r=>r[C.id]).map(r=>({
+      id:String(r[C.id]),team:String(r[C.team]||r[C.name]),lead:String(r[C.name]),college:String(r[C.college]),
+      size:Number(r[C.size]),total:Number(r[C.due]),status:String(r[C.status]),utr:String(r[C.utr]),
+      mail:String(r[C.mail]),queued:!!r[C.confirm],time:String(r[C.time]),track:String(r[C.track]),
+      proof:/^https:\/\/drive\.google\.com\/(?:file\/d\/|open\?id=)[a-zA-Z0-9_-]+/.test(String(r[C.proof]))?String(r[C.proof]):''
+    }));
+    return {items,mode:mode_(),quota:MailApp.getRemainingDailyQuota(),time:now_()};
   });
 }

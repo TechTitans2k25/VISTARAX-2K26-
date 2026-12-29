@@ -8,7 +8,7 @@ const source=execFileSync(process.execPath,['scripts/pack-portal.mjs'],{
   env:{...process.env,VX_SHEET:sheetID,VX_FOLDER:folderID},encoding:'utf8'
 });
 const assets=JSON.parse(readFileSync('event-site/src/lib/event.json'));
-let locked=false, shared=false, quota=1, trigger=0;
+let locked=false, shared=false, quota=100, trigger=0, active='owner@example.invalid';
 const cache=new Map(), rows=[], props={}, mails=[],files=[];
 const bytes=Buffer.from(readFileSync('event-site/src/lib/sample.ts','utf8').split(',')[1].split('"')[0],'base64');
 let qr=bytes;
@@ -23,7 +23,7 @@ const sheet={
       setNumberFormat(){},
       getValues:()=>rows.slice(i-6,i-6+n).map(r=>r.slice(j-2,j-2+k)),
       getFormulas:()=>[Array(k).fill('')],
-      setValues(v){assert(locked);assert.equal(v[0].length,k);rows[i-6]=[...v[0]]},
+      setValues(v){assert(locked);assert.equal(v[0].length,k);(rows[i-6]??=[]).splice(j-2,k,...v[0])},
       setValue(v){assert(locked);rows[i-6][j-2]=v}
     }
   }
@@ -33,7 +33,8 @@ const core=vm.createContext({
  ContentService:{MimeType:{JSON:'application/json'},createTextOutput:value=>({
    setMimeType(type){assert.equal(type,'application/json');return JSON.parse(value)}
  })},
- Session:{getTemporaryActiveUserKey:()=>'visitor',getEffectiveUser:()=>user},
+ HtmlService:{createHtmlOutput:html=>({html,setTitle(){return this},addMetaTag(){return this}})},
+ Session:{getActiveUser:()=>({getEmail:()=>active}),getTemporaryActiveUserKey:()=>'visitor',getEffectiveUser:()=>user},
  Utilities:{getUuid:randomUUID,formatDate:()=>new Date().toISOString(),DigestAlgorithm:{SHA_256:'sha256'},
   base64Encode:b=>Buffer.from(b).toString('base64'),base64Decode:s=>Buffer.from(s,'base64'),
   computeDigest:(a,b)=>[...createHash(a).update(b).digest()],newBlob:b=>({getBytes:()=>Buffer.from(b)})},
@@ -53,7 +54,7 @@ assert.deepEqual(core.doGet(),{service:'VISTARAX 2K26',version:1});
 assert(!source.includes('portalHtml_'));
 assert.deepEqual([...core.VX.tracks],assets.tracks.map(t=>t.title));
 const publicFns=Object.keys(core).filter(k=>typeof core[k]==='function'&&!k.endsWith('_')).sort();
-assert.deepEqual(publicFns,['doGet','doPost','getChallenge','getPayment','lookup','register','submitReceipt']);
+assert.deepEqual(publicFns,['doGet','doPost','getChallenge','getPayment','lookup','organizerDesk','register','submitReceipt']);
 const ok=r=>{assert.equal(r.ok,true,r.error);return r.data};
 const no=r=>assert.equal(r.ok,false);
 assert.equal(ok(core.getChallenge()).mode,'CLOSED');
@@ -72,9 +73,17 @@ for(const [key,value] of Object.entries({year:'0th year',name:'=TEXT()',mobile:'
 }
 assert.throws(()=>core.validate_({...team,mobile:team.members[0].mobile}));
 assert.throws(()=>core.validate_({...team,email:team.members[0].email}));
+function readOtp(){
+  const msg=mails.pop();assert(msg);const otp=msg.body.match(/\b\d{6}\b/)[0];
+  assert(!msg.subject.includes(otp));return otp;
+}
+function authorize(input){
+  const {request}=ok(core.sendOtp_(input));
+  return {...input,request,otp:readOtp()};
+}
 const entries=[];
 for(let n=1;n<=4;n++){
-  const p=input(n),r=ok(core.register({...p,fee:1,status:'Confirmed',total:1}));
+  const p=authorize(input(n)),r=ok(core.register({...p,fee:1,status:'Confirmed',total:1}));
   assert.equal(r.total,300*n);assert.equal(r.status,'Awaiting payment');assert.equal(r.id,ok(core.lookup(p.code)).id);
   assert(!JSON.stringify(r).includes(p.email));assert(!JSON.stringify(rows).includes(p.code));
   p.members.forEach((m,i)=>assert.equal(rows[n-1][C.member+i],
@@ -118,13 +127,22 @@ no(post('getChallenge',null,{version:2}));no(post('getChallenge',null,{browser:'
 no(post('getChallenge',null,{}, {length:2160001}));no(post('getChallenge',null,{}, {type:'text/html'}));
 for(const action of ['setup_', 'review_', 'openRegistration_', 'pinVerifiedPayment_', 'toString'])no(post(action));
 assert.deepEqual(ok(post('getChallenge')),{mode:'CLOSED'});
-props.MODE='LIVE';
+props.MODE='LIVE';quota=100;
 const next=ok(post('getChallenge'));
 assert.equal(next.mode,'LIVE');assert.equal(next.fee,300);
 const data={...team,size:1,members:[],mobile:'9967771212',email:'sample@example.invalid',team:'',
   challenge:next.id,answer:cache.get('check:'+browser+next.id),code:core.token_()};
 no(post('register',data,{browser:core.token_()}));
+assert.equal(next.emailOtp,true);
+no(post('register',data));
+const sent=ok(post('sendOtp',data));assert.deepEqual(Object.keys(sent),['request']);
+data.request=sent.request;data.otp=readOtp();
+no(post('sendOtp',data)); // visual challenge is single use
+no(post('register',data,{browser:core.token_()}));
+no(post('register',{...data,email:'different@example.invalid'}));
+no(post('register',{...data,otp:'abcdef'}));
 const record=ok(post('register',data));
+no(post('register',data));
 assert.equal(record.total,300);
 assert.deepEqual(ok(post('lookup',data.code)),record);
 assert(!JSON.stringify(record).includes(data.email));
@@ -137,5 +155,74 @@ const proof={...upload,code:data.code,pin:details.pin,utr:'432109876543',image:f
 assert.equal(ok(post('submitReceipt',proof)).status,'Under review');
 assert.equal(ok(post('lookup',data.code)).status,'Under review');
 no(post('getPayment',data.code));assert.equal(files.length,2);
+const req=()=>core.doGet({parameter:{view:'admin'}}).html;
+active='';assert.match(req(),/Organizer access required/);
+active='other@example.invalid';assert.match(req(),/Organizer access required/);
+active=user.getEmail();
+const dashboard=req();
+const ticket=dashboard.match(/const ticket='([0-9a-f]{32})'/)[1];
+assert(!dashboard.includes(data.email));
+const list=ok(core.organizerDesk(ticket));
+assert.equal(list.items.length,5);assert(!JSON.stringify(list).includes(rows[0][C.key]));
+no(core.organizerDesk('invalid'));no(post('organizerDesk',ticket));
+active='';no(core.organizerDesk(ticket));active=user.getEmail();
+shared=true;no(core.organizerDesk(ticket));shared=false;
+const match={id:record.id,checked:true,amount:300,utr:proof.utr};
+for(const change of [{checked:false},{amount:200},{id:'VX-unknown'},{utr:upload.utr}])
+  no(core.organizerDesk(ticket,{...match,...change}));
+assert(!rows[4][C.confirm]);assert(ok(core.organizerDesk(ticket,match)).queued);
+no(core.organizerDesk(ticket,match));assert.equal(rows[4][C.status],'Under review');
+core.review_();assert.equal(rows[4][C.status],'Confirmed');assert.equal(rows[4][C.mail],'Sent');
+no(core.organizerDesk(ticket,match));cache.delete('desk:'+ticket);no(core.organizerDesk(ticket));
+function issue(email){
+  const c=ok(post('getChallenge'));
+  return {...data,email,challenge:c.id,answer:cache.get('check:'+browser+c.id)};
+}
+cache.delete('otp:'+browser);
+cache.delete('registration:'+browser); // fresh throttle window
+const sample=issue('limit@example.invalid');
+const ref=ok(post('sendOtp',sample)).request;
+const actual=readOtp(),wrong=actual==='123456'?'000000':'123456';
+for(let i=0;i<5;i++)no(post('register',{...sample,request:ref,otp:wrong},{browser}));
+assert(!cache.has('otp:'+core.sha_(sample.email)));
+no(post('sendOtp',issue(sample.email)));
+const other=issue('timeout@example.invalid');
+const id2=ok(post('sendOtp',other)).request;
+const k='otp:'+core.sha_(other.email), state=JSON.parse(cache.get(k));
+assert.equal(state.request,id2);state.until=Date.now()-1;cache.set(k,JSON.stringify(state));
+assert.throws(()=>core.consumeOtp_({request:id2,otp:readOtp()},other.email));
+quota=0;no(post('sendOtp',issue('quota@example.invalid')));
+assert.equal(rows.length,5);
 assert(!locked);
+console.log('OTP, expiry, lockout, owner-only dashboard, payment match and replay tests passed.');
 console.log('Portal simulation passed: 1–4 participants, separate private codes, consent, challenge, duplicates, sharing, QR pin, uploads, UTR, review, quota retry and deadline.');
+
+
+// Exercise the actual embedded dashboard client with mock DOM and Apps Script RPC.
+const elements=new Map(),screens=[];
+function el(tag){
+  return {tag,value:'',children:[],append(child){this.children.push(child)},replaceChildren(){this.children=[]},
+    reset(){},showModal(){this.open=true},close(){this.open=false}};
+}
+const ui=vm.createContext({
+ document:{getElementById(id){if(!elements.has(id))elements.set(id,el(id));return elements.get(id)},createElement:el},
+ setTimeout(){}, FormData:class {get(k){return k==='amount'?'300':'012345678901'}has(){return true}},
+ google:{script:{run:{withSuccessHandler(f){this.done=f;return this},withFailureHandler(){return this},
+   organizerDesk(t,m){
+     assert.equal(t,ticket);
+     if(m){screens.push(m);this.done({ok:true,data:{queued:true}});return}
+     const items=Array.from({length:20},(_,i)=>({id:'ID'+i,team:'Test '+i,lead:'Alex',college:'College',utr:'012345678901',
+       proof:'https://drive.google.com/file/d/test',status:i===19?'Under review':'Confirmed',total:300,size:1}));
+     this.done({ok:true,data:{items,quota:80,mode:'LIVE',time:'12:00'}});
+   }}}}
+});
+vm.runInContext(dashboard.split('<script>')[1].split('</script>')[0],ui);
+const get=k=>elements.get(k);
+assert.equal(get('rows').children.length,15);
+get('next').onclick();assert.equal(get('rows').children.length,5);
+get('filter').value='Under review';get('filter').onchange();assert.equal(get('rows').children.length,1);
+get('rows').children[0].children[4].children[0].onclick();
+assert.equal(get('detail').open,true);assert.equal(get('match').hidden,false);
+get('match').onsubmit({preventDefault(){},target:null});
+assert.equal(screens[0].id,'ID19');assert.equal(screens[0].amount,300);assert.equal(get('detail').open,false);
+console.log('Dashboard rendering, filtering, pagination and review submission passed.');

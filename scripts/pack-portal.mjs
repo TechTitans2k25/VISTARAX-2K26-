@@ -3,7 +3,8 @@ import {createHash} from 'node:crypto';
 const read = file => fs.readFileSync(file,'utf8');
 const [sheet,folder]=[process.env.VX_SHEET,process.env.VX_FOLDER];
 if(![sheet,folder].every(v=>/^[a-zA-Z0-9_-]{18,128}$/.test(v || '')))throw Error('Supply VX_SHEET and VX_FOLDER privately.');
-const script=read('apps-script/Code.gs').replace('__SHEET__',sheet).replace('__FOLDER__',folder);
+const script=read('apps-script/Code.gs').replace('__SHEET__',sheet).replace('__FOLDER__',folder)
+  .replace("/*ADMIN_HTML*/''",()=>JSON.stringify(read('apps-script/Admin.html')));
 const {VX_QR_FILE:qrFile,VX_QR_PATH:path,VX_UPI:upi,VX_RECEIVER:receiver}=process.env;
 let activate='';
 if(qrFile||path||upi||receiver){
