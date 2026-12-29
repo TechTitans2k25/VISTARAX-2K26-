@@ -50,17 +50,24 @@ export default function Registration() {
   const browser=useRef(""),draft=useRef(""),lock=useRef(false),started=useRef(false);
   const answer=useRef<HTMLInputElement>(null);
   const navigate=(next:Panel)=>{
+    if(next==="apply"){
+      draft.current="";
+      setCode("");
+      setChallenge(undefined);
+      setSize(1);
+    }
+    if(next!=="entry")setEntry(undefined);
     setPanel(next); setPayment(undefined);setCopied(false);setError("");
     window.scrollTo({top:0,behavior:"instant"});
   };
   async function api<T>(action:string,data?:unknown):Promise<T> {
     if(!endpoint)throw Error("Registration is not connected. Please contact Tech Titans before paying.");
     if(!browser.current)browser.current=token();
-    const ctl=new AbortController(),timer=window.setTimeout(()=>ctl.abort(),55000);
+    const ctl=new AbortController(),timer=window.setTimeout(()=>ctl.abort(),action==="getChallenge"?20000:55000);
     let reply;
     try {
       const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},
-        credentials:"omit",redirect:"follow",referrerPolicy:"no-referrer",signal:ctl.signal,
+        cache:"no-store",credentials:"omit",redirect:"follow",referrerPolicy:"no-referrer",signal:ctl.signal,
         body:JSON.stringify({version:1,action,browser:browser.current,data})});
       if(!response.ok)throw Error();
       reply=await response.json();
@@ -78,6 +85,7 @@ export default function Registration() {
   }
   async function load(){
     const c=await api<Challenge>("getChallenge");
+    if(!["LIVE","PRE_REGISTER","CLOSED"].includes(c.mode)) throw Error("Registration availability could not be verified. Please retry.");
     if(c.mode!=="CLOSED"&&(c.fee!==300||!c.image?.startsWith("data:image/svg+xml;base64,")||!c.tracks?.length))
       throw Error("Registration settings could not be verified. Contact Tech Titans.");
     setChallenge(c);if(answer.current)answer.current.value="";
@@ -127,11 +135,11 @@ export default function Registration() {
         <h1>Hackathon<br/><span className="text-gradient-cyber">registration</span></h1>
         <p>24 hours on campus in Trichy. Join solo or bring up to three teammates.</p>
         <ol>{["Your details","UPI payment","Bank review"].map((s,i)=><li key={s} aria-current={step===i+1?"step":undefined}><b>{step>i+1?"✓":i+1}</b>{s}</li>)}</ol>
-        <div className={styles.rate}><small>Team fee</small><strong>{price(300*(panel==="entry"&&entry?entry.size:size))}</strong><span>₹300 per participant</span></div>
+        <div className={styles.rate}>{panel==="check" ? <><small>Per participant</small><strong>₹300</strong><span>Check your code for the team total</span></> : <><small>Team fee</small><strong>{price(entry?.total ?? 300*size)}</strong><span>₹300 per participant</span></>}</div>
       </aside>
       <div className={styles.card}>
         <div className={styles.tabs}>
-          <button disabled={!!busy} aria-pressed={panel==="apply"} onClick={()=>{if(panel!=="apply"){navigate("apply");setSize(1);void run("Loading…",load)}}}>New entry</button>
+          <button disabled={!!busy} aria-pressed={panel==="apply"} onClick={()=>{if(panel!=="apply"){navigate("apply");void run("Loading…",load)}}}>New entry</button>
           <button disabled={!!busy} aria-pressed={panel!=="apply"} onClick={()=>navigate("check")}>Check status</button>
         </div>
         {panel==="apply" && (!challenge || challenge.mode==="CLOSED") && <div><h2>{challenge?"Registration closed":"Event registration"}</h2>
@@ -165,7 +173,7 @@ export default function Registration() {
         </form>}
         {panel==="check"&&<form method="post" onSubmit={e=>{e.preventDefault();void check(code.trim().toLowerCase())}}>
           <h2>Find your entry</h2><p>Enter the private code you saved to return to payment or check bank review.</p>
-          <label>Private access code<input autoComplete="off" autoCapitalize="none" pattern="[a-fA-F0-9]{32}" maxLength={32} required value={code} onChange={e=>setCode(e.target.value.trim())}/></label>
+          <label>Private access code<input type="password" spellCheck={false} autoComplete="one-time-code" autoCapitalize="none" pattern="[a-fA-F0-9]{32}" maxLength={32} required value={code} onChange={e=>setCode(e.target.value.trim())}/></label>
           <button className={styles.action} disabled={!!busy}>Check registration <ArrowRight size={19}/></button></form>}
         {panel==="entry"&&entry&&<section>
           <p className={styles.kicker}>{entry.id} · {entry.size} {entry.size===1?"PERSON":"PEOPLE"}</p>
