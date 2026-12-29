@@ -1,6 +1,6 @@
 .page{min-height:100dvh;background:radial-gradient(ellipse at 15% 12%,color-mix(in srgb,var(--accent-2) 15%,transparent),transparent 52%),var(--bg-void);padding:24px clamp(15px,4vw,64px) 70px;font-size:16px;line-height:1.55}
 .header,.layout{max-width:1130px;margin:auto}
-.header,.header a,.tabs,.verify,.rate,.code div,.card footer,.card button,.rail li{display:flex;align-items:center;gap:10px}
+.header,.header a,.tabs,.verify,.rate,.card footer,.card button,.rail li{display:flex;align-items:center;gap:10px}
 .header{justify-content:space-between;border-bottom:1px solid var(--border-subtle);padding-bottom:20px}
 .header a,.rail h1,.card h2,.rate strong{font-family:"Space Grotesk",system-ui,sans-serif;font-weight:700}
 .header a{font-size:19px;letter-spacing:-.04em}
@@ -35,7 +35,7 @@
 .card input[type=file]{margin-bottom:12px;font-size:14px}
 .sizes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
 .sizes button{flex-direction:column;gap:4px;padding:12px 4px;font-size:15px}
-.sizes small,.code small{color:var(--text-secondary);font-weight:400}
+.sizes small{color:var(--text-secondary);font-weight:400}
 .card .person{border-top:1px solid var(--border-subtle);margin-top:28px}
 .person legend{font-size:18px;padding-right:14px}
 .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
@@ -48,11 +48,10 @@
 .card .secondary{margin:16px auto 0}
 .card footer{flex-wrap:wrap;border-top:1px solid var(--border-subtle);margin-top:28px;padding-top:18px;font-size:13px}
 .card a{font-weight:600;text-decoration:underline;text-underline-offset:3px}
-.feedback,.code{padding:16px;border:1px solid var(--border-subtle);background:var(--bg-surface);border-radius:14px;margin-top:18px;overflow-wrap:anywhere}
+.feedback{padding:16px;border:1px solid var(--border-subtle);background:var(--bg-surface);border-radius:14px;margin-top:18px;overflow-wrap:anywhere}
 .feedback{position:sticky;bottom:10px;font-size:15px;box-shadow:0 10px 34px #0004}
 .feedback[role=alert]{color:#fff2d7;background:#531d35}
 .feedback p{color:inherit;margin:10px 0 0}
-.code code,.feedback code{display:block;margin:8px 0 14px;overflow-wrap:anywhere;user-select:all}
 .pay{text-align:center;margin:26px 0 20px;overflow-wrap:anywhere}
 .pay img{border-radius:18px;margin:14px auto;width:min(100%,340px);height:auto}
 @media(max-width:850px){.layout{grid-template-columns:1fr;max-width:660px}.rail{position:static}.rail h1{font-size:clamp(31px,6.4vw,43px);margin:0 0 12px}.rail h1 br{display:none}.rail h1 span{margin-left:.22em}.rail ol{display:flex;gap:10px;justify-content:space-between;font-size:13px;margin:16px 0 0}.rail li{gap:5px}.rail b{width:24px;height:24px;font-size:12px;flex-shrink:0}.rate{display:none}.rail .kicker{margin-bottom:9px}.rail p{font-size:14px}}
@@ -62,3 +61,4 @@
 .otp input{letter-spacing:.35em;font-variant-numeric:tabular-nums}
 .otp label{margin-bottom:12px}
 .otp small{display:block;color:var(--text-secondary);margin-top:10px}
+.card label+.verify,.card label+.otp{margin-top:18px}

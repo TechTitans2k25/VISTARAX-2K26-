@@ -703,7 +703,7 @@ export function LandingPage({ data }: { data: PublicEventData }) {
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-sm text-[var(--text-secondary)]">
               {registrationUrl
-                ? "Register once for your team. Have each person’s name, year, department, college, email and phone ready. Save your private code, pay the total once by UPI and upload your receipt here. Use your code to check the organizer’s payment review."
+                ? "Register once for your team. Have each person’s name, year, department, college, email and phone ready. Pay once by UPI and upload your receipt. Use the team lead’s email to resume payment or check your status."
                 : "We’re not accepting entries or payments yet. Please wait for the official announcement from Tech Titans before sending money or sharing personal details."}
             </p>
             <FeePanel portal={registrationUrl} />

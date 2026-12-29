@@ -9,7 +9,7 @@ Keep the Apps Script project, spreadsheet, QR source and receipts folder restric
 - In Apps Script project settings, set the script property `MODE` to `CLOSED` to pause new entries, QR requests and receipt uploads. Status checks continue. Update the site notice separately. Preserve an assistance channel for anyone who paid before closure.
 - Set `MODE` to `PRE_REGISTER` for details only. For approved payments use `LIVE` with either a future ISO timestamp in `DEADLINE` or no deadline and `UNTIL_CLOSED=YES`.
 - The server checks the approved payee, UPI ID, QR file digest and ₹300 fee. The website independently checks the original WebP digest, name, UPI ID and total. If anything changes, pause collection and verify with the organizer before updating both versions. The QR does not contain a fixed amount.
-- Public requests use simple text POSTs with JSON bodies. Only the listed actions are accepted. A private random code grants entry status and receipt submission. Store only its digest. Treat lost codes and disputed references as organizer support cases. Verify identity privately before making corrections.
+- Public requests use simple text POSTs with JSON bodies. Only the listed actions are accepted. Use a fresh status OTP emailed to the unique team lead to resume a registration. Previously issued private codes still work. Treat lost email access and disputed references as organizer support cases. Verify identity privately before making corrections.
 - The visual check and cache counters reduce basic spam. They do not authenticate the student or protect against all abuse. Monitor Apps Script executions, quotas, Drive storage and failed uploads. Delete records when the event's retention period ends.
 
 ## Bank review
@@ -33,7 +33,7 @@ The deployed service is already configured. To rebuild on a separate test accoun
 ## Team lead email verification and organizer dashboard
 
 Build the private script using pack-portal.mjs. This includes Admin.html in the same Apps Script file.
-Deploy the compatible Pages frontend before changing the existing web app version. Replace the code
+Deploy the backward-compatible Apps Script backend before the email status frontend. Replace the code
 in the same private project, preserving its script properties, owner, deployment ID and review trigger.
 Use Deploy → Manage deployments → Edit → New version. Do not leave older public web apps pointing
 to the same sheet with write access. Test the updated /exec endpoint and the owner view.
@@ -43,7 +43,12 @@ The script requires a matching six-digit code in the same browser, expires it af
 and consumes it on verification. After five failed guesses or cache eviction a fresh code is needed.
 A resend needs a new visual challenge. Mail delivery and confirmation share the Google account quota.
 When five recipients or fewer remain, new code delivery pauses to reserve confirmation capacity.
-Existing private codes continue to work. If saving times out, check status before retrying.
+Open /registration/?status=1 to check an entry even when registration is closed. Sign-in and registration
+codes have separate purposes. Status sign-in only emails the exact lead address on one Website row.
+There is no public list of emails or indication of whether an address matched. Sign-in creates a
+browser-bound session for up to 30 minutes. A session can be revoked by signing out. Keep the existing
+sheet format and row keys intact. Existing private codes continue to work through the optional saved
+code button. If saving times out, check status before retrying. Do not pay twice.
 
 Open the deployed web app URL with ?view=admin while signed in as the sheet owner.
 Use a single-account browser profile. Anonymous or unavailable Google identities fail closed.

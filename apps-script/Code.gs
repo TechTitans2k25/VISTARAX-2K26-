@@ -30,7 +30,11 @@ function doPost(e) {
     browserId_=msg.browser;
     switch(msg.action) {
       case 'getChallenge': out=getChallenge(); break;
+      case 'getStatusChallenge': out=getChallenge(true); break;
       case 'sendOtp': out=sendOtp_(msg.data); break;
+      case 'sendStatusOtp': out=sendOtp_(msg.data,true); break;
+      case 'verifyStatusOtp': out=verifyStatusOtp_(msg.data); break;
+      case 'endSession': out=endSession_(msg.data); break;
       case 'register': out=register(msg.data); break;
       case 'lookup': out=lookup(msg.data); break;
       case 'getPayment': out=getPayment(msg.data); break;
@@ -142,11 +146,11 @@ function approvedQr_() {
 }
 
 // One-use visual check. The public browser ID is a throttling hint, never authorization.
-function getChallenge() {
+function getChallenge(forStatus) {
   return safe_(()=>{
     throttle_('challenge',20);
     const mode=mode_();
-    if(mode==='CLOSED') return {mode};
+    if(mode==='CLOSED' && !forStatus) return {mode};
     const id=token_();
     const answer=String(Math.floor(10000+Math.random()*90000));
     const bars=['M4 4h16','M21 6v13','M21 23v13','M4 38h16','M3 23v13','M3 6v13','M4 21h16'];
@@ -201,12 +205,49 @@ function validate_(p) {
 function status_(r) {
   return {id:r[C.id],status:r[C.status],total:r[C.due],size:r[C.size],mode:mode_()};
 }
-function find_(sheet,secret) {
-  if(typeof secret!=='string'||!/^[a-f0-9]{32}$/.test(secret)) reject_('Check your private code.');
-  const hash=sha_(secret),rows=rows_(sheet),i=rows.findIndex(r=>r[C.key]===hash);
-  if(i<0) reject_('Check your private code.');
-  const r=rows[i];
+function checkFee_(r) {
   if(![1,2,3,4].includes(r[C.size])||r[C.due]!==r[C.size]*VX.fee) reject_('Fee mismatch. Contact Tech Titans.');
+}
+// A session only authorizes the same registration while the lead and row key
+// still match. Never return the stored hash, the lead email or a legacy code.
+function binding_(r) {
+  return sha_(JSON.stringify([r[C.id],r[C.key],r[C.email]]));
+}
+function sessionKey_(secret) {
+  return 'resume:'+sha_(browserId_+':'+secret);
+}
+function startSession_(r) {
+  checkFee_(r);
+  const session='s.'+token_();
+  CacheService.getScriptCache().put(sessionKey_(session),
+    JSON.stringify({id:r[C.id],binding:binding_(r),until:Date.now()+1800000}),1800);
+  return {...status_(r),session};
+}
+function endSession_(secret) {
+  return safe_(()=>{
+    if(typeof secret==='string'&&/^s\.[a-f0-9]{32}$/.test(secret))
+      CacheService.getScriptCache().remove(sessionKey_(secret));
+    return {ended:true};
+  });
+}
+function find_(sheet,secret) {
+  if(typeof secret!=='string'||!/^(?:s\.)?[a-f0-9]{32}$/.test(secret)) reject_('Check your saved code or use email verification.');
+  let rows,i;
+  if(secret.startsWith('s.')){
+    const s=JSON.parse(CacheService.getScriptCache().get(sessionKey_(secret))||'null');
+    const expired='Session expired. Select Check status and verify your email again. If you paid, keep your receipt and do not pay again.';
+    if(!s||!(s.until>Date.now())) reject_(expired);
+    rows=rows_(sheet);
+    i=rows.findIndex(r=>r[C.id]===s.id&&binding_(r)===s.binding);
+    if(i<0)reject_(expired);
+  }else{
+    const hash=sha_(secret);
+    rows=rows_(sheet);
+    i=rows.findIndex(r=>r[C.key]===hash);
+    if(i<0)reject_('Check your saved code or use email verification.');
+  }
+  const r=rows[i];
+  checkFee_(r);
   return {r,number:i+6,rows};
 }
 function register(p) {
@@ -215,8 +256,11 @@ function register(p) {
     if(mode_()==='CLOSED') reject_('Registration is closed.');
     const v=validate_(p);
     consumeOtp_(p,v.lead);
-    if(typeof p.code!=='string'||!/^[a-f0-9]{32}$/.test(p.code)) reject_('Refresh the page for a private code.');
-    const sheet=desk_(), rows=rows_(sheet), key=sha_(p.code);
+    // Old browser bundles supply a permanent private code. New entries use
+    // a random row key and receive only a short-lived session.
+    const transient=p.sessionOnly===true;
+    if(!transient&&(typeof p.code!=='string'||!/^[a-f0-9]{32}$/.test(p.code))) reject_('Refresh the registration page.');
+    const sheet=desk_(), rows=rows_(sheet), key=sha_(transient?token_():p.code);
     for(const r of rows) {
       const people=r.slice(C.member,C.key).filter(Boolean).map(m=>String(m).split(' | '));
       const emails=[r[C.email],...people.map(fields=>fields[fields.length-1])];
@@ -227,7 +271,7 @@ function register(p) {
       }
       if(v.emails.some(e=>emails.includes(e))||v.mobiles.some(m=>mobiles.includes(m))||
          (v.team&&v.team.toLowerCase()===String(r[C.team]).toLowerCase()))
-        reject_('An entry conflicts with an existing registration. Use your saved code or contact Tech Titans.');
+        reject_('An entry conflicts with an existing registration. Choose Check status with the team lead’s email or contact Tech Titans.');
     }
     const id='VX-'+token_().slice(0,14).toUpperCase();
     const row=[id,'Awaiting payment',p.size,p.size*VX.fee,'','','','','','',now_(),v.name,v.lead,p.mobile,v.college,v.dept,v.year,p.track,v.team,
@@ -237,7 +281,7 @@ function register(p) {
     sheet.getRange(i,6,1,3).setNumberFormat('@');
     sheet.getRange(i,12,1,15).setNumberFormat('@');
     sheet.getRange(i,2,1,row.length).setValues([row]);
-    return status_(row);
+    return transient?startSession_(row):status_(row);
   }));
 }
 function lookup(code) {
@@ -329,17 +373,22 @@ function mailbox_(e) {
   return /^(gmail|googlemail)\.com$/.test(domain) ?
     user.split('+')[0].replace(/\./g,'')+'@gmail.com' : e;
 }
-function sendOtp_(p) {
+function leadRecord_(email) {
+  const rows=rows_(desk_()).filter(r=>String(r[C.email]).trim().toLowerCase()===email);
+  return rows.length===1 && /^VX-[A-F0-9]{14}$/.test(rows[0][C.id]) ? rows[0] : null;
+}
+function sendOtp_(p,forStatus=false) {
   return safe_(()=>locked_(()=>{
-    if(mode_()==='CLOSED') reject_('Registration is closed.');
-    if(!p || p.consent!==true) reject_('Consent is required.');
+    if(!forStatus&&mode_()==='CLOSED') reject_('Registration is closed.');
+    if(!p || (!forStatus && p.consent!==true)) reject_('Consent is required.');
     throttle_('otp',4);
     check_(p);
     const email=email_(p.email), cache=CacheService.getScriptCache(), now=Date.now();
-    const target=sha_(mailbox_(email)), key='otp:'+target;
+    const target=sha_(mailbox_(email)), key=(forStatus?'statusOtp:':'otp:')+target;
+    const wait=(forStatus?'statusWait:':'wait:')+target;
     const bucket='delivery:'+target, global='delivery:window:'+Math.floor(now/300000);
     const n=Number(cache.get(bucket)||0), total=Number(cache.get(global)||0);
-    if(cache.get('wait:'+target)) reject_('Please wait a minute before requesting another email code.');
+    if(cache.get(wait)) reject_('Please wait a minute before requesting another email code.');
     if(n>=4 || total>=40) reject_('Too many requests. Try again in 15 minutes.');
     if(MailApp.getRemainingDailyQuota()<=5)
       reject_('Email verification is temporarily unavailable. Please contact Tech Titans or try later.');
@@ -348,20 +397,29 @@ function sendOtp_(p) {
     const state={request,browser:browserId_,digest:sha_(request+email+digits),tries:0,until:now+600000};
     cache.put(bucket,String(n+1),900);
     cache.put(global,String(total+1),305);
-    cache.put('wait:'+target,'1',60);
+    cache.put(wait,'1',60);
+    // Do not disclose whether a team exists, or send to a teammate or an
+    // unknown address. Only the single registered lead can resume the entry.
+    if(forStatus) {
+      const r=leadRecord_(email);
+      state.binding=r?binding_(r):'';
+    }
     cache.put(key,JSON.stringify(state),600);
+    if(forStatus&&!state.binding)return {request};
     try {
-      MailApp.sendEmail({to:email,name:'Tech Titans',subject:'VISTARAX 2K26 • Verify your registration email',
-        body:'Your VISTARAX registration code is '+digits+'. It expires in 10 minutes.\n\nEnter this code only on the VISTARAX registration page in the same browser. Never share it. It does not confirm payment. If you did not request it, ignore this email.'});
+      const purpose=forStatus?'status sign-in':'registration';
+      MailApp.sendEmail({to:email,name:'Tech Titans',subject:forStatus?'VISTARAX 2K26 • Check your team status':'VISTARAX 2K26 • Verify your registration email',
+        body:'Your VISTARAX '+purpose+' code is '+digits+'. It expires in 10 minutes.\n\nEnter this code only on the VISTARAX registration page in the same browser. Never share it. It does not confirm payment. If you did not request it, ignore this email.'});
     } catch(e) {
+      if(forStatus)return {request};
       cache.remove(key);
       reject_('Email delivery failed. Check your address and try again after one minute.');
     }
     return {request};
   }));
 }
-function consumeOtp_(p,email) {
-  const cache=CacheService.getScriptCache(), key='otp:'+sha_(mailbox_(email));
+function consumeOtp_(p,email,forStatus=false) {
+  const cache=CacheService.getScriptCache(), key=(forStatus?'statusOtp:':'otp:')+sha_(mailbox_(email));
   const state=JSON.parse(cache.get(key)||'null');
   if(!state || state.until<=Date.now() || !state.request || state.request!==p.request ||
      state.browser!==browserId_) reject_('Request a new email code in this browser.');
@@ -372,6 +430,18 @@ function consumeOtp_(p,email) {
     cache.put(key,JSON.stringify(state),Math.max(1,Math.ceil((state.until-Date.now())/1000)));
     reject_('Incorrect email code. '+(5-state.tries)+' attempts left.');
   }
+  return state;
+}
+function verifyStatusOtp_(p) {
+  return safe_(()=>locked_(()=>{
+    throttle_('verifyStatus',12);
+    const email=email_(p.email);
+    const state=consumeOtp_(p,email,true);
+    const r=leadRecord_(email);
+    if(!r||!state.binding||binding_(r)!==state.binding)
+      reject_('Unable to verify this entry. Contact Tech Titans.');
+    return startSession_(r);
+  }));
 }
 
 // Only serve the dashboard to the authenticated spreadsheet owner. Never use

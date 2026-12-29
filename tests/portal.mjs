@@ -226,3 +226,91 @@ assert.equal(get('detail').open,true);assert.equal(get('match').hidden,false);
 get('match').onsubmit({preventDefault(){},target:null});
 assert.equal(screens[0].id,'ID19');assert.equal(screens[0].amount,300);assert.equal(get('detail').open,false);
 console.log('Dashboard rendering, filtering, pagination and review submission passed.');
+
+// Returning teams use a purpose-specific email OTP, including when intake is closed.
+cache.clear();
+quota=70;
+const delivery=(email)=>{
+  const c=ok(post('getStatusChallenge'));
+  assert(c.image);
+  return {email,challenge:c.id,answer:cache.get('check:'+browser+c.id)};
+};
+function signin(email){
+  const challenge=delivery(email);
+  const result=ok(post('sendStatusOtp',challenge));
+  assert.deepEqual(Object.keys(result),['request']);
+  assert.equal(mails.at(-1).to,email.toLowerCase());
+  assert(mails.at(-1).subject.includes('status'));
+  return {email,request:result.request,otp:readOtp()};
+}
+const before=JSON.stringify(rows);
+const lastCount=mails.length;
+for(const email of [b.members[0].email,'missing@example.invalid']){
+  assert.deepEqual(Object.keys(ok(post('sendStatusOtp',delivery(email)))),['request']);
+  assert.equal(mails.length,lastCount);
+}
+const login=signin(b.email.toUpperCase());
+no(post('sendStatusOtp',delivery(b.email)));
+no(post('verifyStatusOtp',login,{browser:core.token_()}));
+no(post('verifyStatusOtp',{...login,email:a.email}));
+no(post('verifyStatusOtp',{...login,otp:'00000'}));
+no(post('register',{...b,...login})); // status OTP cannot authorize a signup
+const resumed=ok(post('verifyStatusOtp',login));
+assert.match(resumed.session,/^s\.[0-9a-f]{32}$/);
+assert.equal(resumed.id,rows[1][C.id]);
+assert.equal(resumed.total,600);
+assert(!JSON.stringify(resumed).includes(b.email));
+assert(!JSON.stringify(resumed).includes(rows[1][C.key]));
+assert(!JSON.stringify(rows).includes(resumed.session));
+no(post('verifyStatusOtp',login));
+no(post('lookup',resumed.session,{browser:core.token_()}));
+assert.equal(ok(post('lookup',resumed.session)).id,resumed.id);
+assert.equal(ok(post('lookup',b.code)).id,resumed.id);
+assert.equal(ok(post('getPayment',resumed.session)).total,600);
+assert.equal(before,JSON.stringify(rows));
+rows[1][C.email]='changed@example.invalid';no(post('lookup',resumed.session));rows[1][C.email]=b.email;
+ok(post('endSession',resumed.session));
+no(post('lookup',resumed.session));no(post('getPayment',resumed.session));
+assert.equal(ok(post('lookup',b.code)).id,resumed.id);
+cache.clear();
+props.MODE='CLOSED';
+const closed=ok(post('verifyStatusOtp',signin(a.email)));
+assert.equal(closed.status,'Confirmed');
+assert.equal(closed.mode,'CLOSED');
+no(post('getPayment',closed.session));
+const closedWaiting=ok(post('verifyStatusOtp',signin(b.email)));
+no(post('getPayment',closedWaiting.session));
+no(post('submitReceipt',{...proof,code:closedWaiting.session}));
+const sk=core.sessionKey_(closed.session),expired=JSON.parse(cache.get(sk));
+expired.until=Date.now()-1;cache.set(sk,JSON.stringify(expired));no(post('lookup',closed.session));
+assert.equal(before,JSON.stringify(rows));
+cache.clear();
+props.MODE='LIVE';
+const freshSignup=issue('newlead@example.invalid');
+const requested=ok(post('sendOtp',freshSignup));
+const signup={...freshSignup,code:undefined,sessionOnly:true,mobile:'9970077100',request:requested.request,otp:readOtp()};
+no(post('verifyStatusOtp',signup)); // registration OTP cannot log into a team
+const added=ok(post('register',signup));
+assert.match(added.session,/^s\.[0-9a-f]{32}$/);
+assert.equal(ok(post('lookup',added.session)).id,added.id);
+ok(post('endSession',added.session));
+const returned=ok(post('verifyStatusOtp',signin(signup.email)));
+assert.equal(returned.id,added.id);
+const newQr=ok(post('getPayment',returned.session));
+const pic=Buffer.from(bytes);pic[40]^=2;
+const latest={code:returned.session,pin:newQr.pin,utr:'123123123123',image:pic.toString('base64')};
+assert.equal(ok(post('submitReceipt',latest)).status,'Under review');
+assert.equal(ok(post('lookup',returned.session)).status,'Under review');
+no(post('getPayment',returned.session));
+assert.equal(rows.length,6);
+cache.clear();
+const obsolete=signin(a.email);
+cache.delete('statusWait:'+core.sha_(a.email));
+const newest=signin(a.email);
+no(post('verifyStatusOtp',obsolete));
+ok(post('verifyStatusOtp',newest));
+const blocked=signin(b.email);
+for(let i=0;i<5;i++)no(post('verifyStatusOtp',{...blocked,otp:'bad'}));
+no(post('verifyStatusOtp',blocked));
+assert(!locked);
+console.log('Returning lead email, status-only OTP, legacy access, new registration, session expiry, sign out, receipt resume and closed intake passed.');

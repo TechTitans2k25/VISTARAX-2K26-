@@ -6,7 +6,7 @@ TECH TITANS · Department of Information Technology · Dhanalakshmi Srinivasan U
 
 [Event website](https://techtitans2k25.github.io/VISTARAX-2K26-/) · [Register or check status](https://techtitans2k25.github.io/VISTARAX-2K26-/registration/)
 
-The static Next.js site collects each participant’s details, displays the approved UPI QR and accepts a bank reference and receipt. Enter solo or in teams of two to four at ₹300 per person. Keep the private access code to resume payment and check status. No Google account is required to register. Registration stays open until the organizer closes it.
+The static Next.js site collects each participant’s details, displays the approved UPI QR and accepts a bank reference and receipt. Enter solo or in teams of two to four at ₹300 per person. Use [Check status](https://techtitans2k25.github.io/VISTARAX-2K26-/registration/?status=1) with the team lead’s email and a fresh six-digit OTP to resume payment or check status. No Google account is required to register. Registration stays open until the organizer closes it.
 
 Only the public Apps Script deployment ID belongs in `event-site/registration.json`. The registration service stores entries in a private Sheet and receipts in a restricted Drive folder. Keep configured scripts, storage IDs, access codes, screenshots and exports out of Git. The [organizer guide](apps-script/README.md) covers deployment and payment review.
 

@@ -40,3 +40,9 @@ const chunks = readdirSync(out+"/_next/static/chunks",{recursive:true})
 if(deploymentId) assert(chunks.includes(deploymentId) && chunks.includes("Submit for bank review"));
 assert.doesNotMatch(html+entry+chunks, /docs\.google\.com\/(forms|spreadsheets)|drive\.google\.com|forms\.gle|Google Form|Sign in with Google/i);
 assert.doesNotMatch(readFileSync("index.html","utf8"), /docs\.google\.com/);
+
+if(deploymentId){
+  assert(chunks.includes("sendStatusOtp") && chunks.includes("verifyStatusOtp"));
+  assert(chunks.includes("Registered email address") && chunks.includes("Verify and view status"));
+  assert.doesNotMatch(html+entry+chunks,/Save your private (access )?code|Keep your private access code/i);
+}
