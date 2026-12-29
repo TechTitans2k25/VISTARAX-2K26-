@@ -2,20 +2,23 @@
 
 TECH TITANS · Department of Information Technology · Dhanalakshmi Srinivasan University
 
-## GitHub Pages and Google Forms
+## GitHub Pages registration
 
-[Event website](https://techtitans2k25.github.io/VISTARAX-2K26-/) · [Registration form](https://docs.google.com/forms/d/e/1FAIpQLSfMbYepDLsqebVI4VTsQWGvUbNijQ6Y23wr9oqftbSJ8v6GnQ/viewform)
+[Event website](https://techtitans2k25.github.io/VISTARAX-2K26-/) · [Register or check status](https://techtitans2k25.github.io/VISTARAX-2K26-/registration/)
 
-The deployed website uses the public Google Forms responder ID in `event-site/registration.json`. All personal information, payment reference numbers and screenshot uploads go to the organizer's Google account. Use one submission per Google account for solo entries or teams of 2–4. The total fee is ₹300 per participant. The QR appears in the payment section of the form.
+The static Next.js site collects each participant’s details, displays the approved UPI QR and accepts a bank reference and receipt. Enter solo or in teams of two to four at ₹300 per person. Keep the private access code to resume payment and check status. No Google account is required to register. Registration stays open until the organizer closes it.
 
-### Organizer checks
+Only the public Apps Script deployment ID belongs in `event-site/registration.json`. The registration service stores entries in a private Sheet and receipts in a restricted Drive folder. Keep configured scripts, storage IDs, access codes, screenshots and exports out of Git. The [organizer guide](apps-script/README.md) covers deployment and payment review.
 
-- Keep the linked Google Sheet and the upload folder restricted to the organizer. Keep response summaries and response editing off. Never commit registration records or receipt files.
-- Leave the raw response tab in its original order. Use the Registrations tab to review each team and Participants for the individual roster. Do not sort, delete or reorder the underlying responses. ID and confirmation checks use the response row. Use filter views for analysis. The review layout is sized for 2,500 entries. Extend the roster and review ranges before reaching this count.
-- Check the actual receiving bank account. Compare the credit date, amount, recipient, payer and 12-digit UTR with the entry. Treat screenshots only as supporting evidence. Resolve duplicate UTRs or repeated participants before approval.
-- Enter the bank UTR in H and credited rupees in I. Enter the matching registration ID in J last. The Sheet marks a matching row Confirmed. Contact the lead manually and update K. Forms does not automatically verify bank credits or send a payment confirmation.
-- To pause, turn off Accepting responses in the Google Form first, then clear the form ID and remove the fallback link from the root index. No end date is scheduled.
-- The Apps Script files are an inactive alternative. Do not connect that code to the formula-backed Forms workbook. It requires its own empty, private storage. Never publish the configured installer.
+### Reviewing registrations
+
+- Use the **Website** tab for bank review and **Roster** for individual participants. Keep legacy tabs for past records. Use filter views to avoid moving rows.
+- Check the actual receiving bank account for the amount, date, recipient and unique UTR. A screenshot alone cannot confirm a payment.
+- In the same row, enter the bank UTR in **H**, the amount credited in rupees in **I**, then copy the matching registration ID from **B** into **J**. Only do this when the credit matches. The review job checks every five minutes and can email the team lead once confirmed.
+
+### Testing the website
+
+Run `npm ci --legacy-peer-deps`, `npx next build event-site`, `node tests/pages.mjs` and `node tests/portal.mjs`. The portal tests simulate storage, mail, QR and payment review with synthetic data. Check the deployed page as well, since these tests do not verify real Google permissions or bank transfers.
 
 ## Alternative self-hosted application
 

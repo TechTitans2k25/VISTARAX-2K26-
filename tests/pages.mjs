@@ -3,12 +3,12 @@ import { readFileSync, existsSync, readdirSync } from "node:fs";
 const out = "event-site/out";
 const root = "/VISTARAX-2K26-";
 const html = readFileSync(out + "/index.html", "utf8");
-const { deploymentId, formId } = JSON.parse(readFileSync("event-site/registration.json"));
-const portal = formId ? "https://docs.google.com/forms/d/e/" + formId + "/viewform" : deploymentId && "https://script.google.com/macros/s/" + deploymentId + "/exec";
+const { deploymentId } = JSON.parse(readFileSync("event-site/registration.json"));
+const portal = deploymentId && root + "/registration/";
 assert.ok(!portal || html.includes('href="' + portal + '"'));
 if (!portal) assert.ok(html.includes("Registration is currently closed"));
 else {
-  assert.ok(html.includes("Register now") && html.includes("Open registration form"));
+  assert.ok(html.includes("Register now") && html.includes("Register or check status"));
   assert.doesNotMatch(html,/docs\.google\.com\/spreadsheets|drive\.google\.com|\/edit\b|[?&]entry\./i);
   assert.equal(html.split('href="'+portal+'"').length-1,2);
   assert.doesNotMatch(html,/Registration is currently closed|Registration and payments are closed/i);
@@ -22,6 +22,7 @@ for (const [,link] of links) {
 const assets = [...html.matchAll(/(?:src|href)="(\/[^"]+)"/g)];
 assert(assets.length > 5);
 for (const [,asset] of assets) {
+  if(asset === portal)continue;
   assert(asset.startsWith(root + "/_next/") && existsSync(out + asset.slice(root.length)), asset);
 }
 assert.doesNotMatch(html, /<form|<input|upi:\/\/|\/api\/|\/admin|\/login|\/dashboard|\/register|\[Update/i);
@@ -31,3 +32,11 @@ assert(html.includes("₹300 per participant"));
 assert.equal(html.includes("Demo only"), !portal);
 assert(html.includes("mailto:techtitan@gmail.com"));
 assert(html.includes("tel:+919791557351"));
+
+const entry = readFileSync(out + "/registration/index.html", "utf8");
+assert(entry.includes("New entry") && entry.includes("Check status") && entry.includes('href="'+root+'/"'));
+const chunks = readdirSync(out+"/_next/static/chunks",{recursive:true})
+  .filter(p=>p.endsWith(".js")).map(p=>readFileSync(out+"/_next/static/chunks/"+p,"utf8")).join("\n");
+if(deploymentId) assert(chunks.includes(deploymentId) && chunks.includes("Submit for bank review"));
+assert.doesNotMatch(html+entry+chunks, /docs\.google\.com\/(forms|spreadsheets)|drive\.google\.com|forms\.gle|Google Form|Sign in with Google/i);
+assert.doesNotMatch(readFileSync("index.html","utf8"), /docs\.google\.com/);

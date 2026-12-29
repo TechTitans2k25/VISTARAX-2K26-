@@ -703,7 +703,7 @@ export function LandingPage({ data }: { data: PublicEventData }) {
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-sm text-[var(--text-secondary)]">
               {registrationUrl
-                ? "Sign in with Google and submit one form for your team. Have each person’s name, year, department, college, email and phone ready. Pay the team total once in the form, then submit your UTR and receipt. The organizer will check the bank credit."
+                ? "Register once for your team. Have each person’s name, year, department, college, email and phone ready. Save your private code, pay the total once by UPI and upload your receipt here. Use your code to check the organizer’s payment review."
                 : "We’re not accepting entries or payments yet. Please wait for the official announcement from Tech Titans before sending money or sharing personal details."}
             </p>
             <FeePanel portal={registrationUrl} />
@@ -713,7 +713,7 @@ export function LandingPage({ data }: { data: PublicEventData }) {
                 className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl px-8 py-3.5 font-display text-sm font-bold uppercase tracking-[0.14em] text-white shadow-xl"
                 style={{ background: "linear-gradient(115deg, var(--accent-1), var(--accent-2))" }}
               >
-                {registrationUrl ? "Open registration form" : "Read the FAQ"}
+                {registrationUrl ? "Register or check status" : "Read the FAQ"}
               </a>
               <a
                 href="#home"

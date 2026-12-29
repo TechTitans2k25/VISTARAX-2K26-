@@ -16,7 +16,7 @@ const user={getEmail:()=>'owner@example.invalid'};
 const resource={isTrashed:()=>false,getOwner:()=>user,getViewers:()=>[],getEditors:()=>[],getSharingAccess:()=>shared?'PUBLIC':'PRIVATE'};
 const sheet={
   getLastRow:()=>5+rows.length, getMaxRows:()=>1000,
-  setFrozenRows:()=>sheet,setFrozenColumns:()=>sheet,
+  setFrozenRows:n=>assert.equal(n,5),setFrozenColumns:n=>assert.equal(n,2),
   getRange(i,j,n=1,k=1){
     if(i==='B5:Z5')return {getValues:()=>[core.VX.headers]};
     return {
@@ -30,6 +30,9 @@ const sheet={
 };
 const core=vm.createContext({
  console:{log(){}},
+ ContentService:{MimeType:{JSON:'application/json'},createTextOutput:value=>({
+   setMimeType(type){assert.equal(type,'application/json');return JSON.parse(value)}
+ })},
  Session:{getTemporaryActiveUserKey:()=>'visitor',getEffectiveUser:()=>user},
  Utilities:{getUuid:randomUUID,formatDate:()=>new Date().toISOString(),DigestAlgorithm:{SHA_256:'sha256'},
   base64Encode:b=>Buffer.from(b).toString('base64'),base64Decode:s=>Buffer.from(s,'base64'),
@@ -39,26 +42,25 @@ const core=vm.createContext({
   newTrigger:()=>({timeBased:()=>({everyMinutes:()=>({create:()=>++trigger})})})},
  PropertiesService:{getScriptProperties:()=>({getProperties:()=>({...props}),getProperty:k=>props[k],setProperty:(k,v)=>props[k]=v})},
  LockService:{getScriptLock:()=>({tryLock(){if(locked)return false;locked=true;return true;},releaseLock(){locked=false;}})},
- SpreadsheetApp:{flush(){},openById:id=>{assert.equal(id,sheetID);return {getSheetByName:n=>{assert.equal(n,'Registrations');return sheet;}}}},
+ SpreadsheetApp:{flush(){},openById:id=>{assert.equal(id,sheetID);return {getSheetByName:n=>{assert.equal(n,'Website');return sheet;}}}},
  DriveApp:{Access:{PRIVATE:'PRIVATE'},getFileById:id=>id===sheetID?resource:{...resource,getBlob:()=>({getBytes:()=>qr}),getSize:()=>qr.length},
   getFolderById:id=>{assert.equal(id,folderID);return {...resource,createFile(b){files.push(b);return {...resource,getUrl:()=>'https://drive.invalid/test'}}}}},
  MailApp:{getRemainingDailyQuota:()=>quota,sendEmail:e=>mails.push(e)}
 });
 vm.runInContext(source+'\nthis.VX=VX;this.C=C;',core);
 const {C}=core;
-const html=core.portalHtml_();
-assert(!html.includes(sheetID)&&!html.includes(folderID)&&!html.includes('__DEMO__'));
-new vm.Script(html.split('<script>')[1].split('</script>')[0]);
+assert.deepEqual(core.doGet(),{service:'VISTARAX 2K26',version:1});
+assert(!source.includes('portalHtml_'));
 assert.deepEqual([...core.VX.tracks],assets.tracks.map(t=>t.title));
 const publicFns=Object.keys(core).filter(k=>typeof core[k]==='function'&&!k.endsWith('_')).sort();
-assert.deepEqual(publicFns,['doGet','getChallenge','getPayment','lookup','register','submitReceipt']);
+assert.deepEqual(publicFns,['doGet','doPost','getChallenge','getPayment','lookup','register','submitReceipt']);
 const ok=r=>{assert.equal(r.ok,true,r.error);return r.data};
 const no=r=>assert.equal(r.ok,false);
 assert.equal(ok(core.getChallenge()).mode,'CLOSED');
 core.setup_();core.setup_();assert.equal(trigger,1);
 function input(size){
   const {id}=ok(core.getChallenge());
-  return {size,challenge:id,answer:cache.get('check:visitor'+id),code:core.token_(),consent:true,
+  return {size,challenge:id,answer:cache.get('check:'+id),code:core.token_(),consent:true,
     name:'Leader '+size,email:'leader'+size+'@example.invalid',mobile:'981234567'+size,
     track:core.VX.tracks[0],team:'Team '+size,college:'College',dept:'IT',year:'2nd year',
     members:Array.from({length:size-1},(_,i)=>({name:'Teammate '+i,email:'m'+size+i+'@example.invalid',
@@ -106,5 +108,34 @@ assert.equal(ok(core.getChallenge()).mode,'CLOSED');
 props.DEADLINE='';no(core.getPayment(b.code));
 props.UNTIL_CLOSED='YES';ok(core.getPayment(b.code));
 props.MODE='CLOSED';no(core.getPayment(b.code));
+const browser=core.token_();
+function post(action,data,overrides={},extra={}){
+  const contents=JSON.stringify({action,data,version:1,browser,...overrides});
+  return core.doPost({postData:{contents,length:Buffer.byteLength(contents),type:'text/plain;charset=UTF-8',...extra}});
+}
+no(core.doPost({}));no(post('getChallenge',null,{}, {contents:'bad json'}));
+no(post('getChallenge',null,{version:2}));no(post('getChallenge',null,{browser:'xyz'}));
+no(post('getChallenge',null,{}, {length:2160001}));no(post('getChallenge',null,{}, {type:'text/html'}));
+for(const action of ['setup_', 'review_', 'openRegistration_', 'pinVerifiedPayment_', 'toString'])no(post(action));
+assert.deepEqual(ok(post('getChallenge')),{mode:'CLOSED'});
+props.MODE='LIVE';
+const next=ok(post('getChallenge'));
+assert.equal(next.mode,'LIVE');assert.equal(next.fee,300);
+const data={...team,size:1,members:[],mobile:'9967771212',email:'sample@example.invalid',team:'',
+  challenge:next.id,answer:cache.get('check:'+browser+next.id),code:core.token_()};
+no(post('register',data,{browser:core.token_()}));
+const record=ok(post('register',data));
+assert.equal(record.total,300);
+assert.deepEqual(ok(post('lookup',data.code)),record);
+assert(!JSON.stringify(record).includes(data.email));
+assert(!JSON.stringify(record).includes(sheetID));
+const details=ok(post('getPayment',data.code));
+assert.equal(details.total,300);
+assert(!JSON.stringify(details).includes(folderID));
+const fresh=Buffer.from(bytes);fresh[30]^=2;
+const proof={...upload,code:data.code,pin:details.pin,utr:'432109876543',image:fresh.toString('base64')};
+assert.equal(ok(post('submitReceipt',proof)).status,'Under review');
+assert.equal(ok(post('lookup',data.code)).status,'Under review');
+no(post('getPayment',data.code));assert.equal(files.length,2);
 assert(!locked);
 console.log('Portal simulation passed: 1–4 participants, separate private codes, consent, challenge, duplicates, sharing, QR pin, uploads, UTR, review, quota retry and deadline.');

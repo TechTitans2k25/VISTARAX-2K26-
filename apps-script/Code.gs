@@ -10,10 +10,32 @@ const C = {id:0,status:1,size:2,due:3,utr:4,proof:5,bank:6,amount:7,confirm:8,
   mail:9,time:10,name:11,email:12,mobile:13,college:14,dept:15,year:16,
   track:17,team:18,member:19,key:22,payment:23,verified:24};
 
+function json_(result) {
+  return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+}
 function doGet() {
-  return HtmlService.createHtmlOutput(portalHtml_())
-    .setTitle('VISTARAX 2K26 | Registration')
-    .addMetaTag('viewport','width=device-width, initial-scale=1');
+  return json_({service:'VISTARAX 2K26',version:1});
+}
+// The public web app executes as its owner. Never dispatch a caller-supplied
+// function name. In particular, configuration and bank review stay private.
+let browserId_='';
+function doPost(e) {
+  let out={ok:false,error:'Invalid registration request.'};
+  try {
+    if(!e || !e.postData || e.postData.length>2160000 ||
+       !/^text\/plain(?:;|$)/i.test(e.postData.type)) return json_(out);
+    const msg=JSON.parse(e.postData.contents);
+    if(msg.version!==1 || typeof msg.browser!=='string' || !/^[a-f0-9]{32}$/.test(msg.browser))return json_(out);
+    browserId_=msg.browser;
+    switch(msg.action) {
+      case 'getChallenge': out=getChallenge(); break;
+      case 'register': out=register(msg.data); break;
+      case 'lookup': out=lookup(msg.data); break;
+      case 'getPayment': out=getPayment(msg.data); break;
+      case 'submitReceipt': out=submitReceipt(msg.data); break;
+    }
+  } catch (e) { /* Do not return internal errors or request data. */ }
+  return json_(out);
 }
 
 function private_(resource) {
@@ -27,7 +49,7 @@ function private_(resource) {
 }
 function desk_() {
   private_(DriveApp.getFileById(VX.sheet));
-  const sh = SpreadsheetApp.openById(VX.sheet).getSheetByName('Registrations');
+  const sh = SpreadsheetApp.openById(VX.sheet).getSheetByName('Website');
   if (!sh || JSON.stringify(sh.getRange('B5:Z5').getValues()[0]) !== JSON.stringify(VX.headers))
     throw new Error('Check the registration columns.');
   return sh;
@@ -35,7 +57,8 @@ function desk_() {
 function setup_() {
   const sh = desk_();
   private_(DriveApp.getFolderById(VX.folder));
-  sh.setFrozenRows(5).setFrozenColumns(2);
+  sh.setFrozenRows(5);
+  sh.setFrozenColumns(2);
   sh.getRange('H6:H').setNumberFormat('@');
   sh.getRange('J6:J').setNumberFormat('@');
   sh.getRange('I6:I').setNumberFormat('0');
@@ -68,9 +91,13 @@ function rows_(sheet) {
 }
 function throttle_(action,limit) {
   const cache=CacheService.getScriptCache();
-  const k=action+':'+Session.getTemporaryActiveUserKey();
+  const k=action+':'+browserId_;
   const n=Number(cache.get(k)||0);
   if(n>=limit) reject_('Too many attempts. Try again in five minutes.');
+  const group='event:'+action+':'+Math.floor(Date.now()/300000);
+  const used=Number(cache.get(group)||0);
+  if(used>=limit*40)reject_('High demand. Please try again in a few minutes.');
+  cache.put(group,String(used+1),305);
   cache.put(k,String(n+1),300);
 }
 function mode_() {
@@ -112,7 +139,7 @@ function approvedQr_() {
   return qr;
 }
 
-// One-use visual check, scoped to this signed-in visitor and valid for five minutes.
+// One-use visual check. The public browser ID is a throttling hint, never authorization.
 function getChallenge() {
   return safe_(()=>{
     throttle_('challenge',20);
@@ -127,14 +154,14 @@ function getChallenge() {
       return '<path transform="translate('+(12+i*36)+' '+(7+Math.random()*8)+') rotate('+(Math.random()*14-7)+' 12 21)" d="'+d+'"/>';
     }).join('');
     const svg='<svg xmlns="http://www.w3.org/2000/svg" width="192" height="64"><rect width="100%" height="100%" fill="#fff"/><g stroke="#35115b" stroke-width="4">'+paths+'</g></svg>';
-    CacheService.getScriptCache().put('check:'+Session.getTemporaryActiveUserKey()+id,answer,300);
+    CacheService.getScriptCache().put('check:'+browserId_+id,answer,600);
     return {mode,id,tracks:VX.tracks,fee:VX.fee,image:'data:image/svg+xml;base64,'+Utilities.base64Encode(svg)};
   });
 }
 function check_(p) {
   const cache=CacheService.getScriptCache();
   if(!/^[a-f0-9]{32}$/.test(p.challenge)) reject_('Refresh the verification code.');
-  const key='check:'+Session.getTemporaryActiveUserKey()+p.challenge;
+  const key='check:'+browserId_+p.challenge;
   const answer=cache.get(key);
   cache.remove(key);
   if(!answer || p.answer!==answer) reject_('Verification code incorrect or expired. Try the new one.');
