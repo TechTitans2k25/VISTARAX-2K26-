@@ -60,6 +60,9 @@ async function run() {
           await page.getByRole('navigation').getByText('Schedule').tap();
           await page.waitForFunction(()=>Math.abs(document.getElementById('timeline').getBoundingClientRect().top)<90);
           await page.screenshot({path:path.join(snapshots,'schedule.png')});
+          await page.reload();
+          await page.waitForLoadState('networkidle');
+          assert.deepEqual(await check(),{y:0,width},'reopening after a section jump');
           await page.locator('.outlineBtn').tap();
           await page.waitForURL(origin+'registration/');
           await page.getByText('Team details',{exact:true}).waitFor();

@@ -22,6 +22,11 @@ const themeInitScript = `(function(){try{var t=localStorage.getItem('vx_theme')|
 const mobileStart = `(function () {
   if (!matchMedia('(max-width: 850px), (pointer: coarse)').matches) return;
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  // A reload should not replay the last section jump. A fresh deep link still works.
+  var navigation = performance.getEntriesByType('navigation')[0];
+  if (navigation && navigation.type === 'reload' && location.hash) {
+    history.replaceState(history.state, '', location.pathname + location.search);
+  }
   var touched = false;
   function interact() { touched = true; }
   var events = ['pointerdown', 'touchstart', 'wheel', 'keydown'];
