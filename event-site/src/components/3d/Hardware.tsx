@@ -218,5 +218,5 @@ export function Hardware({kind,index,paused}:ModelProps){
       state.update=()=>{};
     };
   },[kind]);
-  return <canvas className={kind==="chip"?"trackChip":"placeMedal"} width={1} height={1} aria-hidden="true"/>;
+  return <canvas ref={canvas} className={kind==="chip"?"trackChip":"placeMedal"} width={1} height={1} aria-hidden="true"/>;
 }

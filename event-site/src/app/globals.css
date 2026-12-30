@@ -226,6 +226,7 @@ html[data-vx-intro],html[data-vx-intro] body{overflow:hidden;overscroll-behavior
 .introHeader button,.replayIntro{display:inline-flex;align-items:center;gap:10px;font-size:14px;min-height:44px}
 .introHeader button{padding:9px 15px;font-size:13px;font-weight:500;border:1px solid #ffffff30;background:#0e1116aa;border-radius:9px}
 .introHeader button:hover{border-color:var(--accent-1)}
+.introHeader button:focus-visible{outline:1.5px solid var(--accent-1);outline-offset:1px}
 .introModel{position:absolute;width:var(--model);height:var(--model);top:44%;left:50%;transform:translate(-50%,-50%);pointer-events:none}
 .introModel canvas{display:block;width:100%;height:100%;will-change:transform}
 [data-vx-intro=pending] .introModel:after{content:"";position:absolute;inset:18%;border-radius:50%;border:2px solid #ffffff20;border-top-color:var(--accent-1);animation:vx-wait 1s linear infinite}
