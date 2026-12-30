@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowUpRight, ArrowUp, ArrowDown, Menu, X, Plus, MapPin, Clock3, Users, Layers3, Pause, Play } from "lucide-react";
+import { ArrowUpRight, ArrowUp, ArrowDown, Menu, X, Plus, MapPin, Clock3, Users, Layers3, Pause, Play, RotateCcw } from "lucide-react";
 import { ThemeSwitcher } from "./ThemeProvider";
+import { Hardware } from "./3d/Hardware";
+import { Opening } from "./3d/Opening";
 import { HeroScene } from "./3d/HeroScene";
 import { FeePanel } from "./FeePanel";
 import type { PublicEventData } from "@/lib/public-data";
@@ -21,8 +23,9 @@ function Title({chapter,title}:{chapter:string;title:string}){
 export function LandingPage({data}:{data:PublicEventData}){
   const {settings,registrationUrl,tracks,timeline,faqs,sponsors,prizes}=data;
   const [menu,setMenu]=useState(false),[track,setTrack]=useState(0),[phase,setPhase]=useState(0),[pause,setPause]=useState(false);
+  const [replay,setReplay]=useState(0);
   const [,from,to]=sessions[phase];
-  return <div className="venue" id="home">
+  return <><Opening replay={replay}/><div className="venue" id="home">
     <header className="mast">
       <div className="wrap mastBar">
         <Brand/>
@@ -70,7 +73,11 @@ export function LandingPage({data}:{data:PublicEventData}){
             <p>{settings.aboutWhoCanJoin}</p><a href="#tracks" className="tinyLink">Explore all seven tracks <ArrowDown size={15}/></a></div>
         </section>
         <section id="tracks" className="block split">
-          <div><Title chapter="02 / Focus areas" title="Choose your track."/><p className="note">Pick one track for your whole team.</p></div>
+          <div className="trackLead">
+            <Title chapter="02 / Focus areas" title="Choose your track."/>
+            <p className="note">Pick one track for your whole team.</p>
+            <Hardware kind="chip" index={track} paused={pause}/>
+          </div>
           <div className="rows">
             {tracks.map((item,i)=><div className="trackRow" key={item.id}>
               <button aria-expanded={track===i} onClick={()=>setTrack(track===i?-1:i)}>
@@ -87,7 +94,7 @@ export function LandingPage({data}:{data:PublicEventData}){
         </section>
         <section id="prizes" className="block split">
           <div><Title chapter="04 / Judging" title="Awards"/><p className="note">Judges score each project on {settings.evaluationCriteria.toLowerCase().replace(", presentation"," and presentation")}.</p></div>
-          <div className="awards">{prizes.map((p,i)=><div key={p.id}><strong>0{i+1}</strong><h3>{p.title}</h3></div>)}</div>
+          <div className="awards">{prizes.map((p,i)=><div key={p.id}><Hardware kind="medal" index={i} paused={pause}/><div><small>{p.rankLabel}</small><h3>{p.title}</h3></div></div>)}</div>
         </section>
         <section id="registration" className="block enroll">
           <Title chapter="05 / Registration" title="Plan your entry"/>
@@ -109,7 +116,8 @@ export function LandingPage({data}:{data:PublicEventData}){
     <footer><div className="wrap foot">
       <Brand/><a href="mailto:techtitan@gmail.com">techtitan@gmail.com</a>
       <a href="tel:+919791557351">+91 97915 57351</a>
+      <button type="button" className="replayIntro" onClick={()=>setReplay(n=>n+1)}><RotateCcw size={16}/> Replay intro</button>
       <a href="#home">Back to top <ArrowUp size={16}/></a>
     </div></footer>
-  </div>
+  </div></>
 }

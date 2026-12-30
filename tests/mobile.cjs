@@ -33,7 +33,19 @@ async function run() {
       const errors=[];
       page.on('pageerror',error=>errors.push(error.message));
       await page.route('**/*',serve);
-      await page.goto(origin);
+      await page.goto(origin,{waitUntil:'domcontentloaded'});
+      const capture=name=>page.screenshot({path:path.join(snapshots,name+'-'+width+'.png')});
+      const opening=page.getByRole('dialog',{name:'VISTARAX introduction'});
+      await page.waitForSelector('html[data-vx-intro=running]',{state:'attached',timeout:8000});
+      if(width===390||width===1280) {
+        for(const [progress,label] of [[.09,'assembly'],[.85,'intro']]){
+          await page.waitForFunction(p=>Number(document.querySelector('.introOverlay').style.getPropertyValue('--travel'))>=p,progress,{timeout:5000});
+          await capture(label);
+        }
+      } else {
+        await page.getByRole('button',{name:'Skip intro'}).click();
+      }
+      await opening.waitFor({state:'hidden',timeout:5000});
       await page.evaluate(()=>document.fonts.ready);
       await page.waitForFunction(()=>{
         const canvas=document.querySelector('.stage canvas');
@@ -42,6 +54,31 @@ async function run() {
       const check=()=>page.evaluate(()=>({y:scrollY,width:document.documentElement.scrollWidth}));
       await page.screenshot({path:path.join(snapshots,'home-'+width+'.png')});
       assert.deepEqual(await check(),{y:0,width});
+      if(width===390||width===1280) {
+        for(const [id,selector] of [['tracks','.trackChip'],['prizes','.placeMedal']]){
+          await page.locator('#'+id).evaluate(el=>el.scrollIntoView({behavior:'instant'}));
+          await page.waitForFunction(sel=>{
+            const el=document.querySelector(sel);
+            return el.width>1 && el.getContext('2d').getImageData(Math.floor(el.width/2),Math.floor(el.height/2),1,1).data[3]>0;
+          },selector,{timeout:5000});
+          await capture(id);
+          if(id==='tracks'){
+            const web=page.getByRole('button',{name:/Web & App Development/});
+            await web.click();
+            assert.equal(await web.getAttribute('aria-expanded'),'true');
+            await capture('web-track');
+          }
+          assert.equal((await check()).width,width);
+        }
+        const replay=page.getByRole('button',{name:'Replay intro'});
+        await replay.scrollIntoViewIfNeeded();
+        await replay.click();
+        await opening.waitFor({state:'visible'});
+        await page.keyboard.press('Escape');
+        await opening.waitFor({state:'hidden'});
+        assert.ok((await check()).y > height);
+        await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
+      }
       if(mobile) {
         const title=await page.locator('h1 em').boundingBox();
         const model=await page.locator('.stage').boundingBox();
@@ -53,6 +90,7 @@ async function run() {
         await page.reload();
         await page.waitForLoadState('networkidle');
         assert.deepEqual(await check(),{y:0,width},'home after reload');
+        assert.equal(await opening.count(),0);
         if(width===390 && require('../event-site/registration.json').deploymentId) {
           await page.getByRole('button',{name:'Pause animation'}).tap();
           await page.getByRole('button',{name:'Play animation'}).tap();
@@ -74,6 +112,16 @@ async function run() {
       console.log('Layout passed at',width,height);
       await page.close();
     }
+    for(const reduced of [true,false]){
+      const page=await browser.newPage({reducedMotion:reduced?'reduce':'no-preference'});
+      await page.route('**/*',serve);
+      await page.goto(reduced?origin:origin+'#tracks');
+      assert.equal(await page.locator('html[data-vx-intro]').count(),0);
+      if(reduced)assert.equal(await page.getByText('Replay intro').isVisible(),false);
+      else assert.ok(await page.evaluate(()=>scrollY>0));
+      await page.close();
+    }
+    console.log('Intro, replay, skip, reduced motion, direct links, track chip and medal checks passed.');
   } finally { await browser.close(); }
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

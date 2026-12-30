@@ -39,6 +39,30 @@ const mobileStart = `(function () {
   });
 })();`;
 
+// The server renders the site normally. Opt into the introductory animation
+// before first paint only on a new, direct home visit.
+const introStart = `(function(){
+  if (!['/VISTARAX-2K26-/','/VISTARAX-2K26-/index.html'].includes(location.pathname) ||
+      location.hash || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  try {
+    if (sessionStorage.getItem('vx_opened')) return;
+    sessionStorage.setItem('vx_opened','1');
+  } catch (_) {}
+  var root=document.documentElement;
+  root.setAttribute('data-vx-intro','pending');
+  function unlock(){
+    if(root.getAttribute('data-vx-intro')==='pending') root.removeAttribute('data-vx-intro');
+    document.removeEventListener('click',skip);
+    document.removeEventListener('keydown',skip);
+  }
+  function skip(e){
+    if(e.key==='Escape'||(e.target.closest&&e.target.closest('[data-skip-intro]'))) unlock();
+  }
+  document.addEventListener('click',skip);
+  document.addEventListener('keydown',skip);
+  setTimeout(unlock,4200);
+})();`;
+
 export default async function RootLayout({
   children,
 }: Readonly<{
@@ -47,6 +71,7 @@ export default async function RootLayout({
   return (
     <html lang="en" data-theme="dsu" className="dark" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: introStart }} />
         <script dangerouslySetInnerHTML={{ __html: mobileStart }} />
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
