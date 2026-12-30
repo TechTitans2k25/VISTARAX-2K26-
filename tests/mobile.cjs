@@ -31,7 +31,10 @@ async function run() {
       const mobile=width<850;
       const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile});
       const errors=[];
-      page.on('pageerror',error=>errors.push(error.message));
+      page.on('pageerror',error=>{
+        if(!errors.length)console.error('Browser error',error.stack?.slice(0,600));
+        if(errors.length<5)errors.push(error.message);
+      });
       await page.route('**/*',serve);
       await page.goto(origin,{waitUntil:'domcontentloaded'});
       const capture=name=>page.screenshot({path:path.join(snapshots,name+'-'+width+'.png')});
@@ -56,11 +59,19 @@ async function run() {
       assert.deepEqual(await check(),{y:0,width});
       if(width===390||width===1280) {
         for(const [id,selector] of [['tracks','.trackChip'],['prizes','.placeMedal']]){
-          await page.locator('#'+id).evaluate(el=>el.scrollIntoView({behavior:'instant'}));
+          await page.locator(selector).first().evaluate(el=>el.scrollIntoView({behavior:'instant',block:'center'}));
           await page.waitForFunction(sel=>{
             const el=document.querySelector(sel);
             return el.width>1 && el.getContext('2d').getImageData(Math.floor(el.width/2),Math.floor(el.height/2),1,1).data[3]>0;
-          },selector,{timeout:5000});
+          },selector,{timeout:5000}).catch(async error=>{
+            console.error(id,await page.locator(selector).first().evaluate(el=>({
+              rect:el.getBoundingClientRect().toJSON(),width:el.width,height:el.height,
+              y:scrollY,hidden:document.hidden,intro:document.documentElement.dataset.vxIntro
+            })));
+            await capture(id+'-failed');
+            throw error;
+          });
+          await page.locator('#'+id).evaluate(el=>el.scrollIntoView({behavior:'instant'}));
           await capture(id);
           if(id==='tracks'){
             const web=page.getByRole('button',{name:/Web & App Development/});

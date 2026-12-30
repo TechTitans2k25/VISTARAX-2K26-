@@ -189,10 +189,12 @@ export function Hardware({kind,index,paused}:ModelProps){
       cancelAnimationFrame(request);previous=0;
       if(!visible)return;
       const panel=el!,ratio=Math.min(2,devicePixelRatio);
-      panel.width=Math.max(1,Math.round(panel.clientWidth*ratio));
-      panel.height=Math.max(1,Math.round(panel.clientHeight*ratio));
+      const w=Math.max(1,Math.round(panel.clientWidth*ratio));
+      const h=Math.max(1,Math.round(panel.clientHeight*ratio));
+      if(panel.width!==w)panel.width=w;
+      if(panel.height!==h)panel.height=h;
       accent=getComputedStyle(panel).getPropertyValue("--accent-1").trim();
-      request=requestAnimationFrame(paint);
+      paint(performance.now());
     }
     function move(e:PointerEvent){
       const rect=holder.getBoundingClientRect();
