@@ -24,6 +24,19 @@ jobs:
       - run: npm ci --legacy-peer-deps
       - run: npx next build event-site
       - run: node tests/pages.mjs
+      - name: Check phone layouts and scroll restoration
+        timeout-minutes: 4
+        run: |
+          npm install --prefix "$RUNNER_TEMP/vx-ui" --no-audit --no-fund --ignore-scripts playwright-core@1.55.0
+          NODE_PATH="$RUNNER_TEMP/vx-ui/node_modules" node tests/mobile.cjs
+      - name: Save responsive previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: responsive-previews
+          path: mobile-checks
+          retention-days: 3
+          if-no-files-found: ignore
       # Some repositories still have a second, branch-based Pages build.
       # Wait for that publication before installing the complete Next.js export.
       - name: Coordinate with branch publishing

@@ -17,6 +17,23 @@ export const viewport: Viewport = {
 
 const themeInitScript = `(function(){try{var t=localStorage.getItem('vx_theme')||'dsu';document.documentElement.setAttribute('data-theme',t);document.documentElement.classList.toggle('dark',t!=='light');}catch(e){}})();`;
 
+// Run before the browser restores a saved mobile position. Keep shared
+// section links intact and never move the viewport after a visitor interacts.
+const mobileStart = `(function () {
+  if (!matchMedia('(max-width: 850px), (pointer: coarse)').matches) return;
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  var touched = false;
+  function interact() { touched = true; }
+  var events = ['pointerdown', 'touchstart', 'wheel', 'keydown'];
+  events.forEach(function (e) { addEventListener(e, interact, { passive: true, once: true }); });
+  addEventListener('pageshow', function (event) {
+    events.forEach(function (e) { removeEventListener(e, interact); });
+    if ((!touched || event.persisted) && !location.hash && window.scrollY > 0) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    }
+  });
+})();`;
+
 export default async function RootLayout({
   children,
 }: Readonly<{
@@ -25,6 +42,7 @@ export default async function RootLayout({
   return (
     <html lang="en" data-theme="dsu" className="dark" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: mobileStart }} />
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />

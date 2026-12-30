@@ -10,7 +10,7 @@ if (!portal) assert.ok(html.includes("Registration is currently closed"));
 else {
   assert.ok(html.includes("Register now") && html.includes("Register or check status"));
   assert.doesNotMatch(html,/docs\.google\.com\/spreadsheets|drive\.google\.com|\/edit\b|[?&]entry\./i);
-  assert.equal(html.split('href="'+portal+'"').length-1,2);
+  assert.equal(html.split('href="'+portal+'"').length-1,3);
   assert.doesNotMatch(html,/Registration is currently closed|Registration and payments are closed/i);
 }
 const ids = new Set(Array.from(html.matchAll(/ id="([^"]+)"/g), m => m[1]));
@@ -29,6 +29,8 @@ assert.doesNotMatch(html, /<form|<input|upi:\/\/|\/api\/|\/admin|\/login|\/dashb
 assert(readdirSync(out, {recursive: true}).every(p => !/\.gs$|\.env|\.db$|\.map$|^storage|^prisma/.test(p)));
 console.log("Pages export OK", links.length, "links and", assets.length, "assets");
 assert(html.includes("₹300 per participant"));
+assert(html.includes("history.scrollRestoration") && html.includes("pageshow"));
+assert.doesNotMatch(html, /\sautofocus[\s=>]/i);
 assert.equal(html.includes("Demo only"), !portal);
 assert(html.includes("mailto:techtitan@gmail.com"));
 assert(html.includes("tel:+919791557351"));

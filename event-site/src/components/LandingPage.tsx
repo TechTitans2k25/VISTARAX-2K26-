@@ -7,7 +7,7 @@ import { HeroScene } from "./3d/HeroScene";
 import { FeePanel } from "./FeePanel";
 import type { PublicEventData } from "@/lib/public-data";
 
-const nav=[["About","about"],["Tracks","tracks"],["Schedule","timeline"],["Awards","prizes"],["FAQ","faq"]];
+const nav=[["About","about"],["Tracks","tracks"],["Schedule","timeline"],["Awards","prizes"],["Fees","registration"],["FAQ","faq"]];
 const sessions=[["Opening",0,7],["Phase 1",7,10],["Phase 2",10,15],["Phase 3",15,19],["Finals",19,24]] as const;
 function Brand(){
   return <a className="brand" href="#home" aria-label="VISTARAX home">
@@ -31,7 +31,7 @@ export function LandingPage({data}:{data:PublicEventData}){
         </nav>
         <div className="tools">
           <ThemeSwitcher/>
-          <a href="#registration" className="outlineBtn" onClick={()=>setMenu(false)}>Registration <ArrowUpRight size={16}/></a>
+          <a href={registrationUrl||"#registration"} className="outlineBtn" onClick={()=>setMenu(false)}>{registrationUrl?"Register":"View fees"} <ArrowUpRight size={16}/></a>
           <button className="navBtn" aria-label={menu?"Close menu":"Open menu"} aria-controls="navigation" aria-expanded={menu} onClick={()=>setMenu(!menu)}>{menu?<X/>:<Menu/>}</button>
         </div>
       </div>
@@ -41,11 +41,13 @@ export function LandingPage({data}:{data:PublicEventData}){
         <div className="wrap heroInner">
           <div className="heroCopy">
             <span className="eyebrow"><i/> Tech Titans presents</span>
-            <h1>VISTARA<span>X</span><br/><em>2K26</em></h1>
-            <p>Build a working prototype in 24 hours. Join the hackathon at Dhanalakshmi Srinivasan University, Trichy.</p>
+            <h1>VISTARA<span>X</span> <em>2K26</em></h1>
+            <div className="mobileEvent">24-hour<br/>hackathon</div>
+            <p className="heroIntro">Build a working prototype in 24 hours. Join the hackathon at Dhanalakshmi Srinivasan University, Trichy.</p>
+            <p className="mobileVenue"><MapPin size={19} aria-hidden="true"/>Dhanalakshmi Srinivasan University, Trichy</p>
             <div className="actions">
               <a className="cta" href={registrationUrl||"#registration"}>{registrationUrl?"Register now":"View fees"}<ArrowUpRight size={20}/></a>
-              <a href="#timeline" className="plainBtn">View schedule <ArrowDown size={17}/></a>
+              <a href="#timeline" className="plainBtn"><span>View schedule</span> <ArrowDown size={17}/></a>
             </div>
           </div>
           <div className="stage">

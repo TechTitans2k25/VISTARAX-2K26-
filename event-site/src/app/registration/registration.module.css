@@ -72,3 +72,29 @@
 .card section .kicker{font-size:16px;letter-spacing:.025em}
 .page .rail li[aria-current]{color:var(--text-primary)}
 .page .rail .rate{border-bottom:0}
+@media(max-width:550px){
+  .page{padding:10px 4.5vw 42px}
+  .header{padding-bottom:10px}
+  .header a{min-height:44px;gap:7px}
+  .layout{margin-top:24px;gap:21px}
+  .rail h1{font-size:clamp(28px,7.6vw,36px);line-height:1.07}
+  .rail p{font-size:14px;line-height:1.48}
+  .rail ol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+  .rail li{display:flex;flex-direction:column;gap:8px;text-align:center;position:relative}
+  .rail li:not(:first-child):before{content:"";position:absolute;top:13px;right:calc(50% + 20px);width:calc(100% - 35px);height:1px;background:var(--border-subtle)}
+  .rail b{width:27px;height:27px;font-size:12px}
+  .card{border-radius:14px;padding:6px 4vw 18px;box-shadow:none}
+  .tabs{margin-bottom:19px}
+  .tabs button{min-height:50px;padding:10px 4px}
+  .card h2{font-size:23px}
+  .card .sizes{gap:7px}
+  .sizes button{min-height:54px;gap:2px;padding:9px 4px}
+  .card .person{margin-top:22px}
+  .card .action{font-size:15px}
+  .card footer{gap:8px 12px}
+  .verify label{flex-basis:100%}
+}
+@media(min-width:385px) and (max-width:550px){
+  .card .sizes{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+  .sizes button{font-size:12px;padding-inline:0}
+}
