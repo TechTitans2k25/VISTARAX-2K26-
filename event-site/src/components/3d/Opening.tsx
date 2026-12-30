@@ -54,7 +54,7 @@ export function Opening({replay}:{replay:number}){
     // Never hold navigation hostage to rendering, network or a sleeping tab.
     timer=window.setTimeout(finish,3350);
     const color=getComputedStyle(root).getPropertyValue("--accent-1").trim();
-    const draw=makeEmblem(c,color);
+    const draw=makeEmblem(c,color,root.dataset.theme==="light");
     const size=canvas.clientWidth;
     const pixels=Math.min(1040,Math.round(size*Math.min(devicePixelRatio,2)));
     canvas.width=canvas.height=pixels;

@@ -237,6 +237,13 @@ html[data-vx-intro],html[data-vx-intro] body{overflow:hidden;overscroll-behavior
 .introWord em{font-weight:500;font-style:normal;color:#b9c2cd}
 .introLine{display:block;height:3px;background:#ffffff21;margin-top:20px;overflow:hidden;border-radius:3px}
 .introLine i{display:block;height:100%;background:linear-gradient(90deg,var(--accent-1) 0 90%,#ffeaca);transform-origin:left;transform:scaleX(var(--travel))}
+[data-theme=light] .introOverlay{color:var(--text-primary)}
+[data-theme=light] .introBackdrop{background:radial-gradient(ellipse 55% 49% at 50% 42%,#fff 0%,#e5e7f5 54%,var(--bg-void) 100%)}
+[data-theme=light] .introBackdrop:before{background:linear-gradient(90deg,#483dc612 1px,transparent 1px),linear-gradient(#483dc612 1px,transparent 1px);background-size:84px 84px}
+[data-theme=light] .introHeader span,[data-theme=light] .introWord em{color:var(--text-secondary)}
+[data-theme=light] .introHeader button{background:var(--bg-surface);border-color:var(--border-subtle)}
+[data-theme=light] .introLine{background:var(--border-subtle)}
+[data-theme=light] .introLine i{background:linear-gradient(90deg,var(--accent-1) 0 90%,var(--accent-2))}
 @media(max-height:490px){
   [data-vx-intro] .introOverlay{--model:57svh}
   .introHeader{top:7px}.introWord strong{font-size:20px}.introLine{margin-top:10px}

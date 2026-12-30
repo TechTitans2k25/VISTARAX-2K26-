@@ -12,10 +12,19 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
-  themeColor: "#0b0d10",
+  themeColor: "#f5f6f8",
 };
 
-const themeInitScript = `(function(){try{var t=localStorage.getItem('vx_theme')||'dsu';document.documentElement.setAttribute('data-theme',t);document.documentElement.classList.toggle('dark',t!=='light');}catch(e){}})();`;
+// Daylight is already in the HTML. Apply a saved dark theme before first paint.
+const themeInitScript = `(function(){
+  try {
+    var saved = localStorage.getItem('vx_theme');
+    if (['cyber','dsu','emerald'].includes(saved)) {
+      document.documentElement.dataset.theme = saved;
+      document.documentElement.classList.add('dark');
+    }
+  } catch (_) {}
+})();`;
 
 // Run before the browser restores a saved mobile position. Keep shared
 // section links intact and never move the viewport after a visitor interacts.
@@ -69,7 +78,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" data-theme="dsu" className="dark" suppressHydrationWarning>
+    <html lang="en" data-theme="light" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: introStart }} />
         <script dangerouslySetInnerHTML={{ __html: mobileStart }} />

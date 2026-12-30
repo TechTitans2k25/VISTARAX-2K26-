@@ -40,6 +40,7 @@ async function run() {
       const capture=name=>page.screenshot({path:path.join(snapshots,name+'-'+width+'.png')});
       const opening=page.getByRole('dialog',{name:'VISTARAX introduction'});
       await page.waitForSelector('html[data-vx-intro=running]',{state:'attached',timeout:8000});
+      assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
       if(width===390||width===1280) {
         for(const [progress,label] of [[.09,'assembly'],[.85,'intro']]){
           await page.waitForFunction(p=>Number(document.querySelector('.introOverlay').style.getPropertyValue('--travel'))>=p,progress,{timeout:5000});
@@ -115,6 +116,7 @@ async function run() {
           await page.locator('.outlineBtn').tap();
           await page.waitForURL(origin+'registration/');
           await page.getByText('Team details',{exact:true}).waitFor();
+          assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
           assert.deepEqual(await check(),{y:0,width});
           await page.screenshot({path:path.join(snapshots,'registration.png')});
         }
@@ -128,8 +130,19 @@ async function run() {
       await page.route('**/*',serve);
       await page.goto(reduced?origin:origin+'#tracks');
       assert.equal(await page.locator('html[data-vx-intro]').count(),0);
-      if(reduced)assert.equal(await page.getByText('Replay intro').isVisible(),false);
-      else assert.ok(await page.evaluate(()=>scrollY>0));
+      if(reduced){
+        assert.equal(await page.getByText('Replay intro').isVisible(),false);
+        const current=()=>page.evaluate(()=>[document.documentElement.dataset.theme,
+          getComputedStyle(document.documentElement).colorScheme,localStorage.getItem('vx_theme')]);
+        assert.deepEqual(await current(),['light','light',null]);
+        await page.getByRole('button',{name:'Change website theme'}).click();
+        await page.getByRole('button',{name:'Titanium'}).click();
+        await page.reload({waitUntil:'networkidle'});
+        assert.deepEqual(await current(),['dsu','dark','dsu']);
+        await page.getByRole('button',{name:'Change website theme'}).click();
+        await page.getByRole('button',{name:'Daylight'}).click();
+        assert.deepEqual(await current(),['light','light','light']);
+      } else assert.ok(await page.evaluate(()=>scrollY>0));
       await page.close();
     }
     console.log('Intro, replay, skip, reduced motion, direct links, track chip and medal checks passed.');

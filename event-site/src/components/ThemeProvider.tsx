@@ -28,29 +28,37 @@ interface ThemeContextValue {
   meta: ThemeMeta;
 }
 
+const defaultTheme = THEMES.find(t => t.id === "light")!;
+
+function applyTheme(next: ThemeId) {
+  const root = document.documentElement;
+  root.dataset.theme = next;
+  root.classList.toggle("dark", next !== "light");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute(
+    "content", getComputedStyle(root).getPropertyValue("--bg-void").trim()
+  );
+}
+
 const ThemeContext = createContext<ThemeContextValue>({
-  theme: "dsu",
+  theme: defaultTheme.id,
   setTheme: () => {},
   cycleTheme: () => {},
-  meta: THEMES[1]!,
+  meta: defaultTheme,
 });
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<ThemeId>("dsu");
+  const [theme, setThemeState] = useState<ThemeId>(defaultTheme.id);
 
   useEffect(() => {
-    let saved: ThemeId | null = null;
-    try { saved = localStorage.getItem("vx_theme") as ThemeId | null; } catch { /* session theme only */ }
-    const valid = THEMES.some((t) => t.id === saved) ? saved! : "dsu";
+    const initial = document.documentElement.dataset.theme;
+    const valid = THEMES.find(t => t.id === initial)?.id ?? defaultTheme.id;
     setThemeState(valid);
-    document.documentElement.setAttribute("data-theme", valid);
-    document.documentElement.classList.toggle("dark", valid !== "light");
+    applyTheme(valid);
   }, []);
 
   function setTheme(next: ThemeId) {
     setThemeState(next);
-    document.documentElement.setAttribute("data-theme", next);
-    document.documentElement.classList.toggle("dark", next !== "light");
+    applyTheme(next);
     try {
       localStorage.setItem("vx_theme", next);
     } catch {
@@ -64,7 +72,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setTheme(next.id);
   }
 
-  const meta = THEMES.find((t) => t.id === theme) || THEMES[1]!;
+  const meta = THEMES.find((t) => t.id === theme) ?? defaultTheme;
 
   return (
     <ThemeContext.Provider value={{ theme, setTheme, cycleTheme, meta }}>
