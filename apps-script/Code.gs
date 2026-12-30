@@ -2,13 +2,12 @@
 // No participant API receives Drive IDs, record lists or reviewer permissions.
 const VX = {
   sheet: '__SHEET__', folder: '__FOLDER__', fee: 300,
-  headers: ["Registration ID","Status","People","Fee (₹)","Submitted UTR","Receipt","Bank UTR","Credit (₹)","Confirm ID","Email status","Registered (IST)","Lead name","Lead email","Mobile","College","Department","Study year","Track","Team","Member 2","Member 3","Member 4","Access hash","Payment record","Verified (IST)"],
-  tracks: ["Artificial Intelligence","Web & App Development","Cybersecurity","FinTech & Smart Payments","Healthcare Technology","Sustainable Innovation","Open Innovation"],
-  years: ['1st year','2nd year','3rd year','4th year','5th year','Postgraduate','Other']
+  headers: ["Registration ID","Payment status","People","Fee (₹)","Submitted UTR","Receipt","Bank UTR","Credit (₹)","Confirm ID","Pass email","Registered (IST)","Lead name","Lead email","Lead mobile","Lead college","Track","Team name","Member 2","Email 2","College 2","Member 3","Email 3","College 3","Member 4","Email 4","College 4","Receipt digest","Verified (IST)"],
+  tracks: ["Artificial Intelligence","Web & App Development","Cybersecurity","FinTech & Smart Payments","Healthcare Technology","Sustainable Innovation","Open Innovation"]
 };
 const C = {id:0,status:1,size:2,due:3,utr:4,proof:5,bank:6,amount:7,confirm:8,
-  mail:9,time:10,name:11,email:12,mobile:13,college:14,dept:15,year:16,
-  track:17,team:18,member:19,key:22,payment:23,verified:24};
+  mail:9,time:10,name:11,email:12,mobile:13,college:14,
+  track:15,team:16,member:17,payment:26,verified:27};
 
 function json_(result) {
   return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
@@ -55,19 +54,19 @@ function private_(resource) {
 }
 function desk_() {
   private_(DriveApp.getFileById(VX.sheet));
-  const sh = SpreadsheetApp.openById(VX.sheet).getSheetByName('Website');
-  if (!sh || JSON.stringify(sh.getRange('B5:Z5').getValues()[0]) !== JSON.stringify(VX.headers))
+  const sh = SpreadsheetApp.openById(VX.sheet).getSheetByName('All Details');
+  if (!sh || JSON.stringify(sh.getRange('A1:AB1').getValues()[0]) !== JSON.stringify(VX.headers))
     throw new Error('Check the registration columns.');
   return sh;
 }
 function setup_() {
   const sh = desk_();
   private_(DriveApp.getFolderById(VX.folder));
-  sh.setFrozenRows(5);
+  sh.setFrozenRows(1);
   sh.setFrozenColumns(2);
-  sh.getRange('H6:H').setNumberFormat('@');
-  sh.getRange('J6:J').setNumberFormat('@');
-  sh.getRange('I6:I').setNumberFormat('0');
+  sh.getRange('G2:G').setNumberFormat('@');
+  sh.getRange('I2:I').setNumberFormat('@');
+  sh.getRange('H2:H').setNumberFormat('0');
   const props = PropertiesService.getScriptProperties();
   if (!props.getProperty('MODE')) props.setProperty('MODE','PRE_REGISTER');
   if (!ScriptApp.getProjectTriggers().some(t=>t.getHandlerFunction()==='review_'))
@@ -84,7 +83,7 @@ function token_() {return Utilities.getUuid().replace(/-/g,'');}
 function reject_(message) {throw {publicMessage:message};}
 function safe_(fn) {
   try {return {ok:true, data:fn()};}
-  catch(e) {return {ok:false,error:e && e.publicMessage || 'Service unavailable. Keep your code and contact Tech Titans. Do not pay again.'};}
+  catch(e) {return {ok:false,error:e && e.publicMessage || 'Service unavailable. Contact Tech Titans. Do not pay again.'};}
 }
 function locked_(fn) {
   const lock = LockService.getScriptLock();
@@ -92,8 +91,8 @@ function locked_(fn) {
   try {return fn();} finally {try {SpreadsheetApp.flush();} finally {lock.releaseLock();}}
 }
 function rows_(sheet) {
-  const n=sheet.getLastRow()-5;
-  return n>0 ? sheet.getRange(6,2,n,VX.headers.length).getValues() : [];
+  const n=sheet.getLastRow()-1;
+  return n>0 ? sheet.getRange(2,1,n,VX.headers.length).getValues() : [];
 }
 function throttle_(action,limit) {
   const cache=CacheService.getScriptCache();
@@ -183,35 +182,35 @@ function email_(v) {
   return e;
 }
 function participant_(p) {
-  if(!p || typeof p.mobile!=='string'||!(/^[6-9][0-9]{9}$/).test(p.mobile))
-    reject_('Enter a 10-digit Indian mobile number for each participant.');
-  if(!VX.years.includes(p.year)) reject_('Choose a study year for every participant.');
-  return {name:field_(p.name,90),year:p.year,dept:field_(p.dept,80),college:field_(p.college,140),
-    mobile:p.mobile,email:email_(p.email)};
+  return {name:field_(p.name,90),college:field_(p.college,140),email:email_(p.email)};
 }
 function validate_(p) {
   if(p.consent!==true||!VX.tracks.includes(p.track)||!Number.isInteger(p.size)||p.size<1||p.size>4||
      !Array.isArray(p.members)||p.members.length!==p.size-1) reject_('Check your team size, track and consent.');
+  if(typeof p.mobile!=='string'||!/^[6-9][0-9]{9}$/.test(p.mobile))reject_('Enter a 10-digit Indian mobile number for the lead.');
   const lead=participant_(p),people=p.members.map(participant_);
   const emails=[lead.email,...people.map(m=>m.email)];
-  const mobiles=[lead.mobile,...people.map(m=>m.mobile)];
-  const team=p.size===1?'':field_(p.team,70);
-  // The private Participants tab splits the same six fields in this order.
-  const members=people.map(m=>[m.name,m.year,m.dept,m.college,m.mobile,m.email].join(' | '));
   if(new Set(emails).size!==p.size) reject_('Use one distinct email per participant.');
-  if(new Set(mobiles).size!==p.size) reject_('Use one distinct phone number per participant.');
-  return {...lead,emails,mobiles,team,members,lead:lead.email};
+  const members=people.flatMap(m=>[m.name,m.email,m.college]);
+  while(members.length<9)members.push('');
+  return {...lead,emails,team:p.size===1?'':field_(p.team,70),members,lead:lead.email};
+}
+function roster_(r) {
+  const people=[{name:String(r[C.name]),college:String(r[C.college])}];
+  for(let j=C.member;j<C.payment;j+=3){
+    if(r[j])people.push({name:String(r[j]),college:String(r[j+2]||'')});
+  }
+  return people;
 }
 function status_(r) {
-  return {id:r[C.id],status:r[C.status],total:r[C.due],size:r[C.size],mode:mode_()};
+  return {id:String(r[C.id]),status:r[C.status],total:r[C.due],size:r[C.size],mode:mode_()};
 }
 function checkFee_(r) {
   if(![1,2,3,4].includes(r[C.size])||r[C.due]!==r[C.size]*VX.fee) reject_('Fee mismatch. Contact Tech Titans.');
 }
-// A session only authorizes the same registration while the lead and row key
-// still match. Never return the stored hash, the lead email or a legacy code.
+// Sessions expire in 30 minutes and are tied to this browser and lead.
 function binding_(r) {
-  return sha_(JSON.stringify([r[C.id],r[C.key],r[C.email]]));
+  return sha_(JSON.stringify([String(r[C.id]),r[C.time],r[C.email]]));
 }
 function sessionKey_(secret) {
   return 'resume:'+sha_(browserId_+':'+secret);
@@ -220,7 +219,7 @@ function startSession_(r) {
   checkFee_(r);
   const session='s.'+token_();
   CacheService.getScriptCache().put(sessionKey_(session),
-    JSON.stringify({id:r[C.id],binding:binding_(r),until:Date.now()+1800000}),1800);
+    JSON.stringify({id:String(r[C.id]),binding:binding_(r),until:Date.now()+1800000}),1800);
   return {...status_(r),session};
 }
 function endSession_(secret) {
@@ -231,24 +230,15 @@ function endSession_(secret) {
   });
 }
 function find_(sheet,secret) {
-  if(typeof secret!=='string'||!/^(?:s\.)?[a-f0-9]{32}$/.test(secret)) reject_('Check your saved code or use email verification.');
-  let rows,i;
-  if(secret.startsWith('s.')){
-    const s=JSON.parse(CacheService.getScriptCache().get(sessionKey_(secret))||'null');
-    const expired='Session expired. Select Check status and verify your email again. If you paid, keep your receipt and do not pay again.';
-    if(!s||!(s.until>Date.now())) reject_(expired);
-    rows=rows_(sheet);
-    i=rows.findIndex(r=>r[C.id]===s.id&&binding_(r)===s.binding);
-    if(i<0)reject_(expired);
-  }else{
-    const hash=sha_(secret);
-    rows=rows_(sheet);
-    i=rows.findIndex(r=>r[C.key]===hash);
-    if(i<0)reject_('Check your saved code or use email verification.');
-  }
+  const expired='Select Check status and verify the team lead’s email again. If you paid, do not pay twice.';
+  if(typeof secret!=='string'||!/^s\.[a-f0-9]{32}$/.test(secret))reject_(expired);
+  const s=JSON.parse(CacheService.getScriptCache().get(sessionKey_(secret))||'null');
+  if(!s||!(s.until>Date.now()))reject_(expired);
+  const rows=rows_(sheet),i=rows.findIndex(r=>String(r[C.id])===s.id&&binding_(r)===s.binding);
+  if(i<0)reject_(expired);
   const r=rows[i];
   checkFee_(r);
-  return {r,number:i+6,rows};
+  return {r,number:i+2,rows};
 }
 function register(p) {
   return safe_(()=>locked_(()=>{
@@ -256,32 +246,26 @@ function register(p) {
     if(mode_()==='CLOSED') reject_('Registration is closed.');
     const v=validate_(p);
     consumeOtp_(p,v.lead);
-    // Old browser bundles supply a permanent private code. New entries use
-    // a random row key and receive only a short-lived session.
-    const transient=p.sessionOnly===true;
-    if(!transient&&(typeof p.code!=='string'||!/^[a-f0-9]{32}$/.test(p.code))) reject_('Refresh the registration page.');
-    const sheet=desk_(), rows=rows_(sheet), key=sha_(transient?token_():p.code);
+    const sheet=desk_(),rows=rows_(sheet);
+    let last=1000;
     for(const r of rows) {
-      const people=r.slice(C.member,C.key).filter(Boolean).map(m=>String(m).split(' | '));
-      const emails=[r[C.email],...people.map(fields=>fields[fields.length-1])];
-      const mobiles=[String(r[C.mobile]),...people.map(fields=>fields[4])];
-      if(r[C.key]===key) {
-        if (r[C.email]!==v.lead || r[C.size]!==p.size) reject_('An earlier submission was saved. Use Check an existing entry.');
-        return status_(r);
-      }
-      if(v.emails.some(e=>emails.includes(e))||v.mobiles.some(m=>mobiles.includes(m))||
+      if(/^\d{4}$/.test(r[C.id]))last=Math.max(last,Number(r[C.id]));
+      const emails=[r[C.email],r[C.member+1],r[C.member+4],r[C.member+7]];
+      if(v.emails.some(e=>emails.includes(e))||p.mobile===String(r[C.mobile])||
          (v.team&&v.team.toLowerCase()===String(r[C.team]).toLowerCase()))
         reject_('An entry conflicts with an existing registration. Choose Check status with the team lead’s email or contact Tech Titans.');
     }
-    const id='VX-'+token_().slice(0,14).toUpperCase();
-    const row=[id,'Awaiting payment',p.size,p.size*VX.fee,'','','','','','',now_(),v.name,v.lead,p.mobile,v.college,v.dept,v.year,p.track,v.team,
-      v.members[0]||'',v.members[1]||'',v.members[2]||'',key,'',''];
-    const i=rows.length+6;
+    if(last>=9999)reject_('Registration numbers are full. Please contact Tech Titans.');
+    const id=String(last+1);
+    const row=[id,'Awaiting payment',p.size,p.size*VX.fee,'','','','','','',now_(),v.name,v.lead,p.mobile,v.college,p.track,v.team,
+      ...v.members,'',''];
+    const i=rows.length+2;
     if(i>sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(),100);
-    sheet.getRange(i,6,1,3).setNumberFormat('@');
-    sheet.getRange(i,12,1,15).setNumberFormat('@');
-    sheet.getRange(i,2,1,row.length).setValues([row]);
-    return transient?startSession_(row):status_(row);
+    sheet.getRange(i,1).setNumberFormat('@');
+    sheet.getRange(i,5,1,3).setNumberFormat('@');
+    sheet.getRange(i,11,1,18).setNumberFormat('@');
+    sheet.getRange(i,1,1,row.length).setValues([row]);
+    return startSession_(row);
   }));
 }
 function lookup(code) {
@@ -318,34 +302,69 @@ function submitReceipt(p) {
     const bytes=Utilities.base64Decode(p.image), mime=imageType_(bytes),digest=sha_(bytes);
     if(rows.some(row=>String(row[C.payment]).endsWith(digest))) reject_('Receipt already submitted. Contact Tech Titans.');
     const folder=private_(DriveApp.getFolderById(VX.folder));
-    const f=folder.createFile(Utilities.newBlob(bytes,mime,r[C.id]+'-'+token_().slice(0,8)+(mime==='image/png'?'.png':'.jpg')));
+    const f=folder.createFile(Utilities.newBlob(bytes,mime,p.utr+(mime==='image/png'?'.png':'.jpg')));
     private_(f);
-    const range=sh.getRange(number,2,1,VX.headers.length);
+    const range=sh.getRange(number,1,1,VX.headers.length);
     if(range.getValues()[0][C.id]!==r[C.id]) reject_('Registration moved. Please review your status.');
     r[C.status]='Under review'; r[C.utr]=p.utr; r[C.proof]=f.getUrl();
-    r[C.payment]=[qr.vpa,qr.name,qr.pin,now_(),digest].join(' | ');
+    r[C.payment]=digest;
     r[C.bank]=r[C.amount]=r[C.confirm]=r[C.mail]='';
     range.setValues([r]);
     return status_(r);
   }));
 }
 
-// The scheduled review processes owner-entered bank matches.
+function html_(s) {
+  return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+}
+function entryPass_(r) {
+  const people=roster_(r), id=String(r[C.id]);
+  if(people.length!==r[C.size]||people.some(p=>!p.name||!p.college))throw Error('Incomplete roster');
+  const title=String(r[C.team]||r[C.name]);
+  const detail=String(r[C.track])+' · '+people.length+(people.length===1?' participant':' participants');
+  const venue='Dhanalakshmi Srinivasan University · Samayapuram, Trichy';
+  const instructions='Show this email at check-in. The team lead can also check registration status using their email.';
+  const body=['VISTARAX 2K26  /  ENTRY PASS','Registration ID: '+id,title,detail,venue,
+    'Payment verified · ₹'+r[C.due],'',...people.map((p,i)=>(i+1)+'. '+p.name+(i?'':' (Lead)')+' — '+p.college),
+    '',instructions,'Tech Titans · techtitan@gmail.com · +91 97915 57351'].join('\n');
+  const list=people.map((p,i)=>'<tr><td style="padding:12px 0;border-top:1px solid #dadde1;font-size:16px;overflow-wrap:anywhere"><b>'+
+    html_(p.name)+'</b>'+(i?'':' <span style="color:#984016;font-size:12px"> / LEAD</span>')+
+    '<br><span style="color:#545861;font-size:14px">'+html_(p.college)+'</span></td></tr>').join('');
+  const htmlBody='<div style="background:#e8e9ec;padding:24px 10px;font:15px/1.5 Arial,sans-serif;color:#15171c">'+
+    '<table role="presentation" align="center" width="100%" cellspacing="0" cellpadding="0" style="max-width:540px;background:white;border-radius:18px;overflow:hidden">'+
+    '<tr><td style="padding:24px;background:#13151a;color:white;border-top:5px solid #ff6933">'+
+    '<b style="font-size:19px">VISTARA<span style="color:#ff713f">X</span> 2K26</b> &nbsp; / &nbsp; ENTRY PASS'+
+    '<div style="margin-top:22px;font-size:12px;letter-spacing:2px;color:#ccc">REGISTRATION ID</div>'+
+    '<div style="font:bold 54px/1.2 monospace;letter-spacing:5px">'+html_(id)+'</div>'+
+    '<div style="color:#91e8be">Payment verified &nbsp; · &nbsp; ₹'+html_(r[C.due])+'</div></td></tr>'+
+    '<tr><td style="padding:22px 24px;overflow-wrap:anywhere"><b style="font-size:23px">'+html_(title)+'</b><br>'+html_(detail)+
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:18px">'+list+'</table></td></tr>'+
+    '<tr><td style="padding:20px 24px;border-top:2px dashed #c9cbd0"><b>'+venue+'</b><p>'+instructions+'</p>'+
+    '<small>TECH TITANS &nbsp; / &nbsp; <a href="mailto:techtitan@gmail.com" style="color:#904020">techtitan@gmail.com</a> · +91 97915 57351</small></td></tr></table></div>';
+  return {to:email_(r[C.email]),subject:'VISTARAX 2K26 · Entry pass '+id+' · Payment verified',
+    body,htmlBody,name:'Tech Titans',replyTo:'techtitan@gmail.com'};
+}
+
+// The dashboard processes just the matched team. The timer retries queued passes.
 function review_() {
-  return locked_(()=>{
-    const sh=desk_(), rows=rows_(sh);
+  return locked_(()=>processMatches_(desk_()));
+}
+function processMatches_(sh,onlyId) {
+    const rows=rows_(sh);
     let quota=MailApp.getRemainingDailyQuota(), count=0;
     for(let i=0;i<rows.length&&count<8;i++){
-      const r=rows[i],n=i+6;
+      const r=rows[i],n=i+2;
+      if(onlyId&&String(r[C.id])!==onlyId)continue;
       if(!['Under review','Confirmed'].includes(r[C.status])||!r[C.confirm]||
          r[C.mail]==='Sent'||['Sending','Check outbox'].includes(r[C.mail])) continue;
-      if(!/^VX-[A-F0-9]{14}$/.test(r[C.id])||r[C.confirm]!==r[C.id]||
+      if(!/^[1-9]\d{3}$/.test(r[C.id])||String(r[C.confirm])!==String(r[C.id])||
          !/^\d{12}$/.test(r[C.utr])||String(r[C.bank])!==String(r[C.utr])||
          ![1,2,3,4].includes(r[C.size])||r[C.amount]!==r[C.due]||r[C.amount]!==r[C.size]*VX.fee||
          !r[C.proof]||!r[C.payment]||rows.some((x,j)=>i!==j&&String(x[C.utr])===String(r[C.utr]))) continue;
-      const range=sh.getRange(n,2,1,VX.headers.length);
+      const range=sh.getRange(n,1,1,VX.headers.length);
       if(JSON.stringify(range.getValues()[0])!==JSON.stringify(r)||range.getFormulas()[0].some(Boolean))continue;
-      const to=email_(r[C.email]);
+      let pass;
+      try{pass=entryPass_(r);}catch(e){continue;}
       r[C.status]='Confirmed';
       r[C.verified]=r[C.verified]||now_();
       r[C.mail]=quota>0?'Sending':'Queued';
@@ -354,16 +373,13 @@ function review_() {
       if(quota<=0)continue;
       SpreadsheetApp.flush();
       try {
-        MailApp.sendEmail({to,subject:'VISTARAX 2K26 registration confirmed • '+r[C.id],
-          body:'Tech Titans has verified your payment of INR '+r[C.due]+' for '+r[C.size]+' participant(s).\nRegistration ID: '+r[C.id]+'\nKeep this email for check-in. Questions? techtitan@gmail.com or +91 97915 57351.',
-          name:'Tech Titans',replyTo:'techtitan@gmail.com'});
+        MailApp.sendEmail(pass);
         quota--;
-        sh.getRange(n,11).setValue('Sent');
+        sh.getRange(n,10).setValue('Sent');
       } catch(e) {
-        sh.getRange(n,11).setValue('Check outbox');
+        sh.getRange(n,10).setValue('Check outbox');
       }
     }
-  });
 }
 
 // Public mail requests require a fresh visual challenge. The server is the
@@ -375,7 +391,7 @@ function mailbox_(e) {
 }
 function leadRecord_(email) {
   const rows=rows_(desk_()).filter(r=>String(r[C.email]).trim().toLowerCase()===email);
-  return rows.length===1 && /^VX-[A-F0-9]{14}$/.test(rows[0][C.id]) ? rows[0] : null;
+  return rows.length===1 && /^[1-9]\d{3}$/.test(rows[0][C.id]) ? rows[0] : null;
 }
 function sendOtp_(p,forStatus=false) {
   return safe_(()=>locked_(()=>{
@@ -470,26 +486,28 @@ function organizerDesk(ticket,match) {
        CacheService.getScriptCache().get('desk:'+ticket)!=='1') reject_('Session expired. Reload the dashboard.');
     const sh=owner_();
     if(match) return locked_(()=>{
-      const rows=rows_(sh), i=rows.findIndex(row=>row[C.id]===match.id);
-      if(i<0 || !/^VX-[0-9A-F]{14}$/.test(match.id) || match.checked!==true)
+      const rows=rows_(sh), i=rows.findIndex(row=>String(row[C.id])===match.id);
+      if(i<0 || !/^[1-9]\d{3}$/.test(match.id) || match.checked!==true)
         reject_('Select a registration and verify the bank credit.');
-      const r=rows[i], range=sh.getRange(i+6,2,1,VX.headers.length);
+      const r=rows[i], range=sh.getRange(i+2,1,1,VX.headers.length);
       if(r[C.status]!=='Under review'||!r[C.payment]||!r[C.proof]||r[C.confirm]||r[C.bank]||r[C.amount]||
          r[C.mail]||range.getFormulas()[0].some(Boolean)||
          JSON.stringify(range.getValues()[0])!==JSON.stringify(r)) reject_('Record changed or already reviewed. Refresh the dashboard.');
       if(typeof match.utr!=='string'||!/^\d{12}$/.test(match.utr)||/^0+$/.test(match.utr)||
          match.utr!==String(r[C.utr])||![1,2,3,4].includes(r[C.size])||
          match.amount!==r[C.due]||match.amount!==VX.fee*r[C.size]||
-         rows.some((x,j)=>j!==i&&(String(x[C.utr])===match.utr||String(x[C.bank])===match.utr||x[C.id]===match.id)))
+         rows.some((x,j)=>j!==i&&(String(x[C.utr])===match.utr||String(x[C.bank])===match.utr||String(x[C.id])===match.id)))
         reject_('Bank reference or amount does not match a unique pending payment.');
-      sh.getRange(i+6,8).setNumberFormat('@');
-      sh.getRange(i+6,8,1,3).setValues([[match.utr,match.amount,match.id]]);
-      return {queued:true};
+      sh.getRange(i+2,7).setNumberFormat('@');
+      sh.getRange(i+2,7,1,3).setValues([[match.utr,match.amount,match.id]]);
+      SpreadsheetApp.flush();
+      processMatches_(sh,match.id);
+      return {accepted:true};
     });
     const items=rows_(sh).filter(r=>r[C.id]).map(r=>({
       id:String(r[C.id]),team:String(r[C.team]||r[C.name]),lead:String(r[C.name]),college:String(r[C.college]),
       size:Number(r[C.size]),total:Number(r[C.due]),status:String(r[C.status]),utr:String(r[C.utr]),
-      mail:String(r[C.mail]),queued:!!r[C.confirm],time:String(r[C.time]),track:String(r[C.track]),
+      roster:roster_(r),mail:String(r[C.mail]),queued:!!r[C.confirm],time:String(r[C.time]),track:String(r[C.track]),
       proof:/^https:\/\/drive\.google\.com\/(?:file\/d\/|open\?id=)[a-zA-Z0-9_-]+/.test(String(r[C.proof]))?String(r[C.proof]):''
     }));
     return {items,mode:mode_(),quota:MailApp.getRemainingDailyQuota(),time:now_()};

@@ -10,7 +10,6 @@ const home = "/VISTARAX-2K26-/";
 const endpoint = config.deploymentId && "https://script.google.com/macros/s/" + config.deploymentId + "/exec";
 const contact = "9791557351";
 const price = (n: number) => "₹" + n.toLocaleString("en-IN");
-const years = ["1st year","2nd year","3rd year","4th year","5th year","Postgraduate","Other"];
 const token = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2,"0")).join("");
 type Challenge = {emailOtp?: boolean; id: string; mode: string; image: string; fee: number; tracks: string[]};
 type Entry = {id: string; status: string; mode: string; size: number; total: number};
@@ -47,8 +46,7 @@ export default function Registration() {
   const [panel,setPanel]=useState<Panel>("apply"), [size,setSize]=useState(1);
   const [challenge,setChallenge]=useState<Challenge>(),[entry,setEntry]=useState<Entry>();
   const [payment,setPayment]=useState<Payment>(),[busy,setBusy]=useState(""),[error,setError]=useState("");
-  const [code,setCode]=useState("");
-  const [legacy,setLegacy]=useState(false);
+  const [session,setSession]=useState("");
   const [leadEmail,setLeadEmail]=useState("");
   const browser=useRef(""),lock=useRef(false),started=useRef(false);
   const answer=useRef<HTMLInputElement>(null);
@@ -65,10 +63,10 @@ export default function Registration() {
   useEffect(()=>{if(verification&&!busy)otpField.current?.focus()},[verification,busy]);
   const navigate=(next:Panel)=>{
     if(next!=="entry"){
-      if(code.startsWith("s."))void api("endSession",code).catch(()=>{});
-      setCode("");setEntry(undefined);setChallenge(undefined);setSize(1);
+      if(session)void api("endSession",session).catch(()=>{});
+      setSession("");setEntry(undefined);setChallenge(undefined);setSize(1);
     }
-    setLeadEmail("");setLegacy(false);
+    setLeadEmail("");
     setVerification(undefined);
     setPanel(next); setPayment(undefined);setError("");
     window.scrollTo({top:0,behavior:"instant"});
@@ -112,9 +110,9 @@ export default function Registration() {
     }else void run("Checking registration…",load);
   },[]);
   function show(r:Entry,key:string){
-    if(!["Awaiting payment","Under review","Confirmed"].includes(r.status)||!/^VX-[0-9A-F]{14}$/.test(r.id)||![1,2,3,4].includes(r.size)||r.total!==r.size*300)
+    if(!["Awaiting payment","Under review","Confirmed"].includes(r.status)||!/^[1-9]\d{3}$/.test(r.id)||![1,2,3,4].includes(r.size)||r.total!==r.size*300)
       throw Error("Invalid registration response. Contact Tech Titans before paying.");
-    setCode(key);setEntry(r);navigate("entry");
+    setSession(key);setEntry(r);navigate("entry");
   }
   function showSession(r:SessionEntry){
     if(!/^s\.[a-f0-9]{32}$/.test(r.session))throw Error("Select Check status and verify the team lead’s email to continue.");
@@ -139,7 +137,6 @@ export default function Registration() {
   function submitStatus(ev:FormEvent<HTMLFormElement>){
     ev.preventDefault();
     const form=new FormData(ev.currentTarget);
-    if(legacy){void check(String(form.get("legacy")||"").trim().toLowerCase());return}
     if(!verification){
       void run("Requesting email code…",()=>requestEmail(form,leadEmail.trim().toLowerCase(),true));
       return;
@@ -153,16 +150,16 @@ export default function Registration() {
   }
   function submit(ev:FormEvent<HTMLFormElement>){
     ev.preventDefault();const form=new FormData(ev.currentTarget);
-    const people=Array.from({length:size},(_,i)=>Object.fromEntries(["name","email","year","mobile","college","dept"].map(k=>[k,String(form.get(k+i)||"").trim()])));
+    const people=Array.from({length:size},(_,i)=>Object.fromEntries(["name","email","college"].map(k=>[k,String(form.get(k+i)||"").trim()])));
     const email=people[0].email.toLowerCase();
     const sending=!verification;
     void run(sending?"Sending email code…":"Saving your entry…",async()=>{
-      if(new Set(people.map(p=>p.email.toLowerCase())).size!==size||new Set(people.map(p=>p.mobile)).size!==size)
-        throw Error("Each participant needs a different email and mobile number.");
+      if(new Set(people.map(p=>p.email.toLowerCase())).size!==size)
+        throw Error("Each participant needs a different email address.");
       if(!verification)return requestEmail(form,email,false);
       if(email!==verification.email)throw Error("The email changed. Request a new code.");
-      const r=await api<SessionEntry>("register",{...people[0],members:people.slice(1),team:form.get("team")||"",size,
-        track:form.get("track"),consent:form.has("consent"),sessionOnly:true,
+      const r=await api<SessionEntry>("register",{...people[0],mobile:form.get("mobile0"),members:people.slice(1),team:form.get("team")||"",size,
+        track:form.get("track"),consent:form.has("consent"),
         request:verification.request,otp:form.get("otp")});
       showSession(r);
     });
@@ -172,9 +169,9 @@ export default function Registration() {
     ev.preventDefault();const form=new FormData(ev.currentTarget);
     void run("Sending your receipt…",async()=>{
       const image=await receipt(form.get("receipt") as File);
-      const r=await api<Entry>("submitReceipt",{code,pin:payment?.pin,utr:form.get("utr"),image});
+      const r=await api<Entry>("submitReceipt",{code:session,pin:payment?.pin,utr:form.get("utr"),image});
       if(!["Under review","Confirmed"].includes(r.status))throw Error("Receipt not confirmed. Please check your status.");
-      show(r,code);
+      show(r,session);
     });
   }
   const waiting=entry?.status==="Awaiting payment",paid=entry?.status==="Confirmed";
@@ -198,10 +195,10 @@ export default function Registration() {
     <header className={styles.header}><a href={home}><ArrowLeft size={18}/> VISTARAX <em>2K26</em></a><ThemeSwitcher/></header>
     <div className={styles.layout}>
       <aside className={styles.rail}>
-        <p className={styles.kicker}>TECH TITANS • DSU</p>
-        <h1>Hackathon<br/><span className="text-gradient-cyber">registration</span></h1>
+        <p className={styles.kicker}>TECH TITANS   /   DSU</p>
+        <h1>Event<br/><span className="text-gradient-cyber">registration</span></h1>
         <p>24 hours on campus in Trichy. Join solo or bring up to three teammates.</p>
-        <ol>{["Your details","UPI payment","Bank review"].map((s,i)=><li key={s} aria-current={step===i+1?"step":undefined}><b>{step>i+1?"✓":i+1}</b>{s}</li>)}</ol>
+        <ol>{["Your details","UPI payment","Entry pass"].map((s,i)=><li key={s} aria-current={step===i+1?"step":undefined}><b>{step>i+1?"✓":i+1}</b>{s}</li>)}</ol>
         <div className={styles.rate}>{panel==="check" ? <><small>Per participant</small><strong>₹300</strong><span>Verify your email for the team total</span></> : <><small>Team fee</small><strong>{price(entry?.total ?? 300*size)}</strong><span>₹300 per participant</span></>}</div>
       </aside>
       <div className={styles.card}>
@@ -214,7 +211,7 @@ export default function Registration() {
           {!busy&&<button className={styles.secondary} onClick={()=>run("Connecting…",load)}>Check availability</button>}</div>}
         {panel==="apply" && challenge && challenge.mode!=="CLOSED" && <form method="post" onSubmit={submit}>
           <h2>Team details</h2>
-          <p>Submit one entry for your whole team. All fields are required.</p>
+          <p>Submit once for the whole team. We’ll email the entry pass to the lead after payment verification.</p>
           <fieldset disabled={!!busy}>
             <legend>Participants including the lead</legend>
             <div className={styles.sizes}>{[1,2,3,4].map(n=><button type="button" key={n} aria-pressed={n===size} onClick={()=>setSize(n)}>{n===1?"Solo":n+" people"}<small>{price(300*n)}</small></button>)}</div>
@@ -224,11 +221,9 @@ export default function Registration() {
               <legend>{i===0?size===1?"Your details":"Participant 1 · Team lead":"Participant "+(i+1)}</legend>
               <div className={styles.fields}>
                 <label>Full name<input name={"name"+i} autoComplete={i?"off":"name"} minLength={2} maxLength={90} required/></label>
-                <label>Year of study<select name={"year"+i} defaultValue="" required><option value="" disabled>Choose year</option>{years.map(y=><option key={y}>{y}</option>)}</select></label>
-                <label>Department<input name={"dept"+i} minLength={2} maxLength={80} required/></label>
                 <label>College or university<input name={"college"+i} minLength={2} maxLength={140} required/></label>
                 <label>Email address<input name={"email"+i} readOnly={i===0&&!!verification} type="email" autoComplete={i?"off":"email"} maxLength={140} required/></label>
-                <label>Mobile number<input name={"mobile"+i} type="tel" inputMode="numeric" autoComplete="off" pattern="[6-9][0-9]{9}" title="10-digit Indian mobile number" placeholder="10 digits" maxLength={10} required/></label>
+                {i===0&&<label>Lead mobile number<input name="mobile0" type="tel" inputMode="numeric" autoComplete="off" pattern="[6-9][0-9]{9}" title="10-digit Indian mobile number" placeholder="10 digits" maxLength={10} required/></label>}
               </div>
             </fieldset>)}
             <label className={styles.consent}><input type="checkbox" name="consent" required/>I have everyone’s permission to share these details and the receipt with Tech Titans for registration, payment checks and event updates. Records are kept in private Google Sheets and Drive.</label>
@@ -241,12 +236,7 @@ export default function Registration() {
         </form>}
         {returning&&<form method="post" onSubmit={submitStatus}>
           <fieldset disabled={!!busy}>
-            {legacy?<div>
-              <h2>Use a saved code</h2>
-              <p>For teams that saved a private code before email sign-in was added.</p>
-              <label>Previously saved code<input name="legacy" type="password" spellCheck={false} autoComplete="off" autoCapitalize="none" pattern="[a-fA-F0-9]{32}" maxLength={32} required/></label>
-              <button className={styles.action}>Check registration <ArrowRight size={19}/></button>
-            </div>:verification?<>
+            {verification?<>
               {otpBox}
               <button className={styles.action}>Verify and view status <ArrowRight size={19}/></button>
             </>:<>
@@ -258,28 +248,24 @@ export default function Registration() {
               {challenge?<button className={styles.action}>Send email code <ArrowRight size={19}/></button>:
                 !busy&&<button type="button" className={styles.secondary} onClick={()=>run("Loading…",()=>load(true))}>Retry verification</button>}
             </>}
-            {!verification&&<button type="button" className={styles.secondary} onClick={()=>{
-              setLegacy(!legacy);setError("");
-              if(legacy)void run("Loading verification…",()=>load(true));
-            }}>{legacy?"Use email instead":"I have an old access code"}</button>}
           </fieldset>
         </form>}
         {panel==="entry"&&entry&&<section>
-          <p className={styles.kicker}>{entry.id} · {entry.size} {entry.size===1?"PERSON":"PEOPLE"}</p>
+          <p className={styles.kicker}>Registration ID {entry.id} · {entry.size} {entry.size===1?"PERSON":"PEOPLE"}</p>
           <h2>{waiting?"Registration saved":paid?"Registration confirmed":"Receipt submitted"}</h2>
-          <p>{waiting?"Return any time with the team lead’s email under Check status. If you already paid, submit the existing receipt.":paid?"Tech Titans verified your payment. Save your registration ID for check-in.":"Tech Titans will verify the bank credit. Use the team lead’s email to check back. Do not pay again."}</p>
-          {waiting && entry.mode==="LIVE" && !payment && <button className={styles.action} disabled={!!busy} onClick={()=>run("Verifying QR…",async()=>{const p=await api<Payment>("getPayment",code);await verifyPayment(p,entry);setPayment(p)})}>View QR and submit receipt <ArrowRight size={18}/></button>}
+          <p>{waiting?"Return any time with the team lead’s email under Check status. If you already paid, submit the existing receipt.":paid?"Tech Titans verified your payment. Show your entry pass email at check-in.":"Once Tech Titans verifies the bank credit, the lead will receive the whole team’s entry pass by email. Do not pay again."}</p>
+          {waiting && entry.mode==="LIVE" && !payment && <button className={styles.action} disabled={!!busy} onClick={()=>run("Verifying QR…",async()=>{const p=await api<Payment>("getPayment",session);await verifyPayment(p,entry);setPayment(p)})}>View QR and submit receipt <ArrowRight size={18}/></button>}
           {waiting&&entry.mode!=="LIVE"&&<p>Payments are paused. Contact Tech Titans with your registration ID if you have already paid.</p>}
           {payment&&waiting&&<form method="post" onSubmit={upload}>
             <div className={styles.pay}><h2>Pay {price(entry.total)} once</h2><p>Verify <strong>{payee}</strong> and <strong>{upi}</strong> in your payment app. If either differs, stop and call us.</p>
             <img src={payment.image} width="320" height="444" alt="Event QR for Sudalai S at sankarank1977-1@okaxis"/><a download="VISTARAX-UPI.webp" href={payment.image}>Save QR image</a></div>
             <p>Enter the exact amount shown above in your UPI app. Already paid? Submit your existing receipt. Never pay twice or share a PIN or OTP.</p>
-            <label>12-digit UTR or bank reference<input name="utr" inputMode="numeric" pattern="[0-9]{12}" maxLength={12} autoComplete="off" required/></label>
+            <label>Transaction ID (12-digit UTR)<input name="utr" inputMode="numeric" pattern="[0-9]{12}" maxLength={12} autoComplete="off" required/></label>
             <label>Payment screenshot<input name="receipt" type="file" accept="image/jpeg,image/png" required/></label>
             <p>PNG or JPEG up to 6 MB. Include the amount, UTR and receiver. Hide your balance and account details.</p>
             <button disabled={!!busy} className={styles.action}>Submit for bank review</button>
           </form>}
-          <button disabled={!!busy} className={styles.secondary} onClick={()=>check(code)}>Refresh status</button>
+          <button disabled={!!busy} className={styles.secondary} onClick={()=>check(session)}>Refresh status</button>
           <button disabled={!!busy} className={styles.secondary} onClick={openStatus}>Sign out</button>
         </section>}
         {busy&&<div className={styles.feedback} role="status">{busy}</div>}

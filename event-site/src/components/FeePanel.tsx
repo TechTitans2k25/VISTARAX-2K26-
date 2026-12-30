@@ -12,7 +12,7 @@ export function FeePanel({ portal }: { portal: string }) {
         <div className="my-4 flex flex-wrap gap-2" role="group" aria-label="Total participants including the leader">
           {[1, 2, 3, 4].map(n => (
             <button key={n} type="button" onClick={() => setSize(n)} aria-pressed={size === n}
-              className="min-h-11 rounded-xl border border-[var(--border-subtle)] px-4 text-base font-bold aria-pressed:bg-pink-700 aria-pressed:text-white">
+              className="min-h-11 rounded-xl border border-[var(--border-subtle)] px-4 text-base font-bold aria-pressed:bg-[var(--accent-1)] aria-pressed:text-[var(--on-accent)]">
               {n === 1 ? "Solo" : n + " people"}
             </button>
           ))}

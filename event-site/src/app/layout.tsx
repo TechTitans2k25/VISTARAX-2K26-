@@ -1,8 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { CursorGlow } from "@/components/ui/CursorGlow";
 import { ThemeProvider } from "@/components/ThemeProvider";
-import { LoadingScreen } from "@/components/ui/LoadingScreen";
 
 export const metadata: Metadata = {
   title: "VISTARAX 2K26 — 24-Hour Hackathon | DSU • Dept. of IT • TECH TITANS",
@@ -14,7 +12,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
-  themeColor: "#090314",
+  themeColor: "#0b0d10",
 };
 
 const themeInitScript = `(function(){try{var t=localStorage.getItem('vx_theme')||'dsu';document.documentElement.setAttribute('data-theme',t);document.documentElement.classList.toggle('dark',t!=='light');}catch(e){}})();`;
@@ -35,10 +33,8 @@ export default async function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="min-h-screen bg-[var(--bg-void)] text-[var(--text-primary)] antialiased selection:bg-pink-500/30">
+      <body className="min-h-screen bg-[var(--bg-void)] text-[var(--text-primary)] antialiased selection:bg-orange-500/30">
         <ThemeProvider>
-          <LoadingScreen />
-          <CursorGlow />
           {children}
         </ThemeProvider>
       </body>

@@ -1,4 +1,4 @@
-.page{min-height:100dvh;background:radial-gradient(ellipse at 15% 12%,color-mix(in srgb,var(--accent-2) 15%,transparent),transparent 52%),var(--bg-void);padding:24px clamp(15px,4vw,64px) 70px;font-size:16px;line-height:1.55}
+.page{min-height:100dvh;background:radial-gradient(ellipse at 15% 12%,color-mix(in srgb,var(--accent-2) 8%,transparent),transparent 52%),var(--bg-void);padding:24px clamp(15px,4vw,64px) 70px;font-size:16px;line-height:1.55}
 .header,.layout{max-width:1130px;margin:auto}
 .header,.header a,.tabs,.verify,.rate,.card footer,.card button,.rail li{display:flex;align-items:center;gap:10px}
 .header{justify-content:space-between;border-bottom:1px solid var(--border-subtle);padding-bottom:20px}
@@ -13,16 +13,16 @@
 .page .kicker{font:600 12px/1.6 "JetBrains Mono",monospace;letter-spacing:.12em}
 .rail ol{display:grid;gap:15px;margin:34px 0;font-weight:600}
 .rail b{width:33px;height:33px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--border-subtle);font-size:14px}
-.rail li[aria-current] b{background:var(--accent-1);color:var(--bg-void)}
+.rail li[aria-current] b{background:var(--accent-1);color:var(--on-accent)}
 .rate{flex-wrap:wrap;justify-content:space-between;border-block:1px solid var(--border-subtle);padding:18px 0;gap:0}
 .rate strong{font-size:29px}
 .rate span{width:100%;font-size:14px}
-.card{background:var(--glass-strong-bg);border-radius:26px;border:1px solid var(--border-subtle);padding:clamp(18px,3.8vw,42px);min-width:0;box-shadow:0 24px 60px #0002}
+.card{background:var(--glass-strong-bg);border-radius:18px;border:1px solid var(--border-subtle);padding:clamp(18px,3.8vw,42px);min-width:0;box-shadow:0 24px 60px #0002}
 .card fieldset{min-width:0;border:0;margin:0;padding:0}
 .card fieldset[hidden]{display:none}
 .card p,.card footer{font-size:14px;line-height:1.6}
 .card h2{font-size:clamp(24px,3vw,31px);line-height:1.14;letter-spacing:-.035em;margin:8px 0}
-.card button{justify-content:center;cursor:pointer;font-size:14px;line-height:1.35;font-weight:600;border-radius:12px;min-height:44px;padding:9px 14px;border:1px solid var(--border-subtle);background:var(--chip-bg)}
+.card button{justify-content:center;cursor:pointer;font-size:14px;line-height:1.35;font-weight:600;border-radius:8px;min-height:44px;padding:9px 14px;border:1px solid var(--border-subtle);background:var(--chip-bg)}
 .card button:hover{border-color:var(--accent-1)}
 .card button:disabled{opacity:.6;cursor:progress}
 .card :focus-visible{outline:3px solid var(--accent-2);outline-offset:3px}
@@ -30,7 +30,7 @@
 .tabs{margin:0 0 26px}
 .tabs button{flex:1}
 .card label,.card legend{display:block;font-size:14px;font-weight:600;margin-top:16px;min-width:0}
-.card input:not([type=checkbox]),.card select{display:block;border:1px solid color-mix(in srgb,var(--text-primary) 22%,transparent);border-radius:12px;padding:12px;font-size:16px;line-height:1.4;background:var(--bg-surface);font-weight:400;width:100%;min-width:0;min-height:48px;margin-top:6px;color:var(--text-primary)}
+.card input:not([type=checkbox]),.card select{display:block;border:1px solid color-mix(in srgb,var(--text-primary) 22%,transparent);border-radius:8px;padding:12px;font-size:16px;line-height:1.4;background:var(--bg-surface);font-weight:400;width:100%;min-width:0;min-height:48px;margin-top:6px;color:var(--text-primary)}
 .card input::file-selector-button{padding:5px;border-radius:6px;background:var(--chip-bg);color:var(--text-primary);margin-right:8px}
 .card input[type=file]{margin-bottom:12px;font-size:14px}
 .sizes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
@@ -44,7 +44,7 @@
 .verify{flex-wrap:wrap;gap:12px;margin-bottom:12px}
 .verify img{border-radius:10px}
 .verify label{margin:0;flex:1;min-width:145px}
-.card .action{width:100%;min-height:54px;color:white;background:linear-gradient(110deg,#bd1469,#7038cf);font-size:16px;margin:19px 0 0}
+.card .action{width:100%;min-height:54px;color:var(--on-accent);background:var(--accent-1);font-size:16px;margin:19px 0 0}
 .card .secondary{margin:16px auto 0}
 .card footer{flex-wrap:wrap;border-top:1px solid var(--border-subtle);margin-top:28px;padding-top:18px;font-size:13px}
 .card a{font-weight:600;text-decoration:underline;text-underline-offset:3px}
@@ -62,3 +62,13 @@
 .otp label{margin-bottom:12px}
 .otp small{display:block;color:var(--text-secondary);margin-top:10px}
 .card label+.verify,.card label+.otp{margin-top:18px}
+
+
+.card .action:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.card .person .fields label:nth-child(3):last-child{grid-column:1/-1}
+.card .tabs{gap:0;border-bottom:1px solid var(--border-subtle)}
+.tabs button{background:transparent;border:0;border-radius:0;padding-block:14px;color:var(--text-secondary)}
+.tabs button[aria-pressed=true]{border-bottom:2px solid var(--accent-1);background:transparent;color:var(--text-primary)}
+.card section .kicker{font-size:16px;letter-spacing:.025em}
+.page .rail li[aria-current]{color:var(--text-primary)}
+.page .rail .rate{border-bottom:0}

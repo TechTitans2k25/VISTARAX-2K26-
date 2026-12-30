@@ -44,5 +44,5 @@ assert.doesNotMatch(readFileSync("index.html","utf8"), /docs\.google\.com/);
 if(deploymentId){
   assert(chunks.includes("sendStatusOtp") && chunks.includes("verifyStatusOtp"));
   assert(chunks.includes("Registered email address") && chunks.includes("Verify and view status"));
-  assert.doesNotMatch(html+entry+chunks,/Save your private (access )?code|Keep your private access code/i);
+  assert.doesNotMatch(html+entry+chunks,/Save your private (access )?code|Keep your private access code|old access code|Previously saved code|Year of study/i);
 }

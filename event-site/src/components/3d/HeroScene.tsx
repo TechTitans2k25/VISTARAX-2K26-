@@ -1,236 +1,179 @@
 "use client";
 
-import { supportsWebGL } from "./support";
-import React, { useMemo, useRef, useState } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
-import { Float, Sparkles } from "@react-three/drei";
-import * as THREE from "three";
+import { useEffect, useRef } from "react";
 import { useTheme } from "../ThemeProvider";
 
-class WebGLErrorBoundary extends React.Component<
-  { children: React.ReactNode; fallback: React.ReactNode },
-  { hasError: boolean }
-> {
-  constructor(props: { children: React.ReactNode; fallback: React.ReactNode }) {
-    super(props);
-    this.state = { hasError: false };
-  }
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-  render() {
-    if (this.state.hasError) return this.props.fallback;
-    return this.props.children;
-  }
-}
-
-function QuantumCore({
-  primary,
-  secondary,
-  tertiary,
-}: {
-  primary: string;
-  secondary: string;
-  tertiary: string;
-}) {
-  const groupRef = useRef<THREE.Group>(null);
-  const coreRef = useRef<THREE.Mesh>(null);
-  const innerRef = useRef<THREE.Mesh>(null);
-  const wireRef = useRef<THREE.Mesh>(null);
-  const ring1Ref = useRef<THREE.Mesh>(null);
-  const ring2Ref = useRef<THREE.Mesh>(null);
-  const ring3Ref = useRef<THREE.Mesh>(null);
-  const nodeGroupRef = useRef<THREE.Group>(null);
-
-  const orbitalNodes = useMemo(() => {
-    const arr: Array<{ pos: [number, number, number]; idx: number; size: number }> = [];
-    for (let i = 0; i < 16; i++) {
-      const angle = (i / 16) * Math.PI * 2;
-      const radius = 2.4 + Math.sin(i * 2.3) * 0.36;
-      arr.push({
-        pos: [
-          Math.cos(angle) * radius,
-          Math.sin(angle * 2) * 0.85,
-          Math.sin(angle) * radius,
-        ],
-        idx: i % 3,
-        size: i % 4 === 0 ? 0.085 : 0.05,
-      });
-    }
-    return arr;
-  }, []);
-
-  useFrame((state, delta) => {
-    const dt = Math.min(delta, 0.05);
-    const t = state.clock.elapsedTime;
-    if (groupRef.current) {
-      const targetX = state.pointer.y * 0.3;
-      const targetY = state.pointer.x * 0.4;
-      groupRef.current.rotation.x = THREE.MathUtils.lerp(groupRef.current.rotation.x, targetX, dt * 3);
-      groupRef.current.rotation.y = THREE.MathUtils.lerp(groupRef.current.rotation.y, targetY, dt * 3);
-    }
-    if (coreRef.current) {
-      coreRef.current.rotation.y += dt * 0.55;
-      coreRef.current.rotation.x += dt * 0.25;
-      const pulse = 1 + Math.sin(t * 2.2) * 0.04;
-      coreRef.current.scale.set(pulse, pulse, pulse);
-    }
-    if (innerRef.current) {
-      innerRef.current.rotation.y -= dt * 0.9;
-      innerRef.current.rotation.z += dt * 0.5;
-    }
-    if (wireRef.current) {
-      wireRef.current.rotation.y -= dt * 0.26;
-      wireRef.current.rotation.z += dt * 0.16;
-    }
-    if (ring1Ref.current) {
-      ring1Ref.current.rotation.z += dt * 0.42;
-      ring1Ref.current.rotation.x = Math.PI * 0.36 + Math.sin(t * 0.55) * 0.12;
-    }
-    if (ring2Ref.current) {
-      ring2Ref.current.rotation.y -= dt * 0.52;
-      ring2Ref.current.rotation.z = Math.PI * 0.22;
-    }
-    if (ring3Ref.current) {
-      ring3Ref.current.rotation.x += dt * 0.28;
-      ring3Ref.current.rotation.y += dt * 0.22;
-    }
-    if (nodeGroupRef.current) {
-      nodeGroupRef.current.rotation.y += dt * 0.18;
-    }
+type Point = [number,number];
+type Paint = CanvasGradient|string|CanvasPattern;
+const pi = Math.PI;
+const outline: Point[] = [
+  [-198,-209],[-74,-209],[0,-98],[74,-209],[198,-209],[64,0],
+  [198,209],[74,209],[0,98],[-74,209],[-198,209],[-64,0]
+];
+// Parallel offset of each machined rim, with small chamfers at the corners.
+function contour(d:number): Point[] {
+  const normals = outline.map(([x,y],i): Point=>{
+    const [u,v]=outline[(i+1)%outline.length],len=Math.hypot(u-x,v-y);
+    return [(y-v)/len,(u-x)/len];
   });
-
-  const colors = [primary, secondary, tertiary];
-
-  return (
-    <group ref={groupRef}>
-      <Float speed={2.1} rotationIntensity={0.25} floatIntensity={0.5}>
-        {/* Inner glowing plasma diamond */}
-        <mesh ref={innerRef}>
-          <octahedronGeometry args={[0.58, 0]} />
-          <meshStandardMaterial
-            color="#ffffff"
-            emissive={primary}
-            emissiveIntensity={1.6}
-            roughness={0.08}
-            metalness={0.5}
-          />
-        </mesh>
-
-        {/* Faceted energy core */}
-        <mesh ref={coreRef}>
-          <dodecahedronGeometry args={[1.05, 0]} />
-          <meshStandardMaterial
-            color="#110924"
-            emissive={secondary}
-            emissiveIntensity={0.65}
-            metalness={0.92}
-            roughness={0.14}
-            transparent
-            opacity={0.76}
-            flatShading
-          />
-        </mesh>
-
-        {/* Outer geodesic wireframe cage */}
-        <mesh ref={wireRef}>
-          <icosahedronGeometry args={[1.6, 1]} />
-          <meshStandardMaterial
-            color={primary}
-            emissive={primary}
-            emissiveIntensity={0.6}
-            wireframe
-            transparent
-            opacity={0.75}
-          />
-        </mesh>
-
-        {/* Gyroscopic energy rings */}
-        <mesh ref={ring1Ref}>
-          <torusGeometry args={[2.12, 0.036, 14, 96]} />
-          <meshStandardMaterial color={primary} emissive={primary} emissiveIntensity={1.35} metalness={0.8} roughness={0.1} />
-        </mesh>
-
-        <mesh ref={ring2Ref}>
-          <torusGeometry args={[2.52, 0.025, 14, 96]} />
-          <meshStandardMaterial color={secondary} emissive={secondary} emissiveIntensity={1.15} metalness={0.8} roughness={0.14} />
-        </mesh>
-
-        <mesh ref={ring3Ref} rotation={[Math.PI * 0.2, Math.PI * 0.26, 0]}>
-          <torusGeometry args={[2.92, 0.016, 12, 88]} />
-          <meshStandardMaterial color={tertiary} emissive={tertiary} emissiveIntensity={1.0} transparent opacity={0.78} />
-        </mesh>
-
-        {/* Floating orbital tech cubes */}
-        <group ref={nodeGroupRef}>
-          {orbitalNodes.map((node, i) => {
-            const col = colors[node.idx]!;
-            return (
-              <mesh key={i} position={node.pos} rotation={[i * 0.4, i * 0.6, 0]}>
-                <boxGeometry args={[node.size * 1.6, node.size * 1.6, node.size * 1.6]} />
-                <meshStandardMaterial color={col} emissive={col} emissiveIntensity={1.5} roughness={0.15} />
-              </mesh>
-            );
-          })}
-        </group>
-
-        <Sparkles count={56} scale={6.2} size={2.2} speed={0.4} color={primary} opacity={0.68} />
-        <Sparkles count={30} scale={5.2} size={2.6} speed={0.3} color={tertiary} opacity={0.5} />
-      </Float>
-    </group>
-  );
+  const inset=outline.map(([x,y],i): Point=>{
+    const [u,v]=normals[i], [a,b]=normals[(i+11)%12];
+    const t=d/(1+u*a+v*b);
+    return [x+t*(u+a),y+t*(v+b)];
+  });
+  return inset.flatMap(([x,y],i)=>[11,1].map((offset):Point=>{
+    const [u,v]=inset[(i+offset)%12],r=(i%3===2?5:8)/Math.hypot(x-u,y-v);
+    return [x+(u-x)*r,y+(v-y)*r];
+  }));
 }
 
-function HeroFallback() {
-  return (
-    <div className="relative flex h-[300px] w-full items-center justify-center sm:h-[420px] lg:h-[540px]">
-      <div
-        className="absolute h-64 w-64 animate-pulse rounded-full blur-3xl opacity-30"
-        style={{ background: "var(--accent-1)" }}
-      />
-      <div className="loader-stage relative flex h-56 w-56 items-center justify-center">
-        <div className="loader-ring-1 absolute h-56 w-56 rounded-full border-2 border-transparent" />
-        <div className="loader-ring-2 absolute h-40 w-40 rounded-full border-2 border-transparent" />
-        <div className="loader-cube relative h-10 w-10">
-          <div className="loader-face loader-front" />
-          <div className="loader-face loader-back" />
-          <div className="loader-face loader-left" />
-          <div className="loader-face loader-right" />
-          <div className="loader-face loader-top" />
-          <div className="loader-face loader-bottom" />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export function HeroScene() {
-  const { meta } = useTheme();
-  const [contextLost, setContextLost] = useState(false);
-
-  if (contextLost || !supportsWebGL()) return <HeroFallback />;
-
-  return (
-    <WebGLErrorBoundary fallback={<HeroFallback />}>
-      <div className="relative h-[300px] w-full sm:h-[420px] lg:h-[540px]">
-        <Canvas
-          camera={{ position: [0, 0, 7.6], fov: 42 }}
-          dpr={[1, 1.5]}
-          gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
-          onCreated={({ gl }) => {
-            gl.domElement.addEventListener("webglcontextlost", (e) => {
-              e.preventDefault();
-              setContextLost(true);
-            });
-          }}
-        >
-          <ambientLight intensity={0.55} />
-          <pointLight position={[6, 5, 6]} intensity={2.4} color={meta.primary} />
-          <pointLight position={[-6, -4, 4]} intensity={2.0} color={meta.secondary} />
-          <pointLight position={[0, 6, -5]} intensity={1.4} color={meta.tertiary} />
-          <QuantumCore primary={meta.primary} secondary={meta.secondary} tertiary={meta.tertiary} />
-        </Canvas>
-      </div>
-    </WebGLErrorBoundary>
-  );
+export function HeroScene({paused=false}:{paused?:boolean}) {
+  const ref=useRef<HTMLCanvasElement>(null);
+  const {meta,theme}=useTheme();
+  const pausedRef=useRef(paused);
+  const kick=useRef<()=>void>(()=>{});
+  useEffect(()=>{pausedRef.current=paused;if(!paused)kick.current()},[paused]);
+  useEffect(()=>{
+    const el=ref.current, ctx=el?.getContext("2d");
+    if(!el||!ctx)return;
+    const c=ctx,accent=meta.primary;
+    const reduced=matchMedia("(prefers-reduced-motion: reduce)");
+    const grain=document.createElement("canvas");
+    grain.width=grain.height=256;
+    const g=grain.getContext("2d")!;
+    let seed=19;
+    const rand=()=>((seed=seed*16807%2147483647)/2147483647);
+    for(let i=0;i<5500;i++){
+      g.fillStyle=rand()>.5?"#ffffff24":"#00000030";
+      g.fillRect(rand()*256,rand()*256,rand()*63,rand()*.85);
+    }
+    const brush=c.createPattern(grain,"repeat");
+    const shape=new Map<number,Point[]>();
+    let frame=0,tx=0,ty=0,px=0,py=0,visible=true,prev=-100,clock=0;
+    const render=(ms:number)=>{
+      if(ms-prev<32&&!reduced.matches)return;
+      clock+=Math.min(ms-prev,65);prev=ms;
+      const t=reduced.matches?0:clock*.001;
+      px+=(tx-px)*.072;py+=(ty-py)*.072;
+      const scroll=reduced.matches?0:Math.min(1,window.scrollY/window.innerHeight);
+      const yaw=-.43+.24*Math.sin(.73*t)+px*.23-.48*scroll;
+      const pitch=.19+.125*Math.cos(.89*t)-py*.18;
+      const roll=-.125+.07*Math.sin(.52*t)+scroll*.34;
+      const cy=Math.cos(yaw),sy=Math.sin(yaw),cx=Math.cos(pitch),sx=Math.sin(pitch),cr=Math.cos(roll),sr=Math.sin(roll);
+      const project=(x:number,y:number,z:number):Point=>{
+        const u=x*cy+z*sy,v=z*cy-x*sy,w=y*cx-v*sx;
+        const zoom=1050/(1050-(v*cx+y*sx));
+        return [(u*cr-w*sr)*zoom,(u*sr+w*cr)*zoom];
+      };
+      const ring=(inset:number,z:number)=>{
+        if(!shape.has(inset))shape.set(inset,contour(inset));
+        return shape.get(inset)!.map(([x,y])=>project(x,y,z));
+      };
+      const path=(a:Point[])=>{
+        c.beginPath();a.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();
+      };
+      const poly=(a:Point[],paint:Paint,edge?:Paint,w=1)=>{
+        path(a);c.fillStyle=paint;c.fill();
+        if(edge){c.lineWidth=w;c.strokeStyle=edge;c.stroke()}
+      };
+      const gradient=(p:Point,q:Point,stops:string[])=>{
+        const grad=c.createLinearGradient(...p,...q);
+        stops.forEach((s,i)=>grad.addColorStop(i/(stops.length-1),s));
+        return grad;
+      };
+      const scale=el.width/670;
+      c.setTransform(scale,0,0,scale,el.width/2,el.height/2);
+      c.clearRect(-335,-335,670,670);
+      c.lineJoin="round";
+      const halo=(x:number,y:number,rx:number,ry:number,color:string)=>{
+        c.save();c.translate(x,y);c.scale(rx,ry);
+        const glow=c.createRadialGradient(0,0,0,0,0,1);
+        glow.addColorStop(0,color);glow.addColorStop(1,color.slice(0,7)+"00");
+        c.fillStyle=glow;c.fillRect(-1,-1,2,2);c.restore();
+      };
+      halo(30,258,267,37,theme==="light"?"#00000042":"#000000ed");
+      halo(55,258,240,16,accent+"46");
+      halo(70,253,160,3,accent+"95");
+      c.translate(0,-18+Math.sin(t*1.13)*10);
+      halo(25,25,302,302,accent+"3a");
+      const sweep=100*Math.sin(t*.8)+px*65;
+      const metal=(dark:boolean,offset:number)=>{
+        const stops=dark?["#151719","#a4b0ba","#525b64","#171a21","#06070a","#59636f","#111216","#adb7bf","#3d434b","#060709"]:
+          ["#565e67","#eff4ff","#8b969c","#fafafa","#a2aab4","#47505b","#181d26","#98a3b3","#f5faff","#8794a3","#242c34","#b7c2ce"];
+        return gradient([-120+offset,-272+sweep],[110+offset,285+sweep],stops);
+      };
+      // Project every side wall independently. The face normal determines the
+      // polished edge response as it passes each of the studio strip lights.
+      const wall=(a:Point[],b:Point[],bright:number,light=false)=>{
+        a.forEach(([x,y],i)=>{
+          const j=(i+1)%a.length,[x2,y2]=a[j];
+          const angle=Math.atan2(y2-y,x2-x);
+          const gloss=Math.pow(Math.abs(Math.cos(angle+yaw*1.3-pitch+.27)),8);
+          const lum=Math.round(15+bright*(22+gloss*60+12*Math.cos(angle-.5)));
+          const paint=light?gradient(a[i],a[j],[accent,"#fff7da",accent]):
+            gradient(a[i],a[j],["hsl(212 9% "+Math.min(lum,97)+"%)","hsl(212 12% "+lum*.42+"%)","hsl(214 8% "+Math.min(97,lum*1.24)+"%)"]);
+          poly([a[i],a[j],b[j],b[i]],paint,paint,.68);
+        });
+      };
+      const layers=[-69,-50,-34,-20,-5,12,29,53];
+      let back=ring(3,layers[0]);
+      poly(back,"#20232b","#99a2aa",1);
+      layers.slice(1).forEach((z,i)=>{
+        const led=i===1||i===4,top=ring(led?3:0,z);
+        if(led){
+          c.shadowColor=accent;c.shadowBlur=13*scale;
+          poly(top,accent,accent,3);c.shadowBlur=0;
+        }
+        wall(back,top,i%2?.54:.86,led);
+        poly(top,led?accent:metal(true,0),led?"#fff2ca":"#dce1eb90",1.4);
+        back=top;
+      });
+      const bevel=ring(10,64);
+      wall(back,bevel,1.24);
+      poly(bevel,metal(false,0),"#f6fbff",1.3);
+      poly(ring(15,64),metal(true,-45),"#262e3a",1.5);
+      poly(ring(18,64),metal(false,8),"#f4f9ffb5",1);
+      if(brush){c.save();path(ring(18,64));c.clip();c.globalAlpha=.52;c.rotate(roll);c.fillStyle=brush;c.fillRect(-330,-330,660,660);c.restore()}
+      // Engraved vents, flush fasteners and orange ceramic inlays.
+      for(const a of [-1,1])for(const b of [-1,1]){
+        const quad=(x:number,y:number,w:number,h:number,fill:Paint)=>{
+          const pt=(x:number,y:number)=>project(a*x,b*y,64);
+          poly([pt(x,y),pt(x+w,y),pt(x+w+h*.64,y+h),pt(x+h*.64,y+h)],fill);
+        };
+        for(let i=0;i<8;i++)quad(68+i*3.5,126+i*5.4,43,2.4,"#11151cbd");
+        quad(95,168,43,6,accent);
+        for(const x of [91,149]){
+          const hub=project(x*a,181*b,64);
+          const circle=(r:number,fill:Paint)=>{
+            c.beginPath();c.ellipse(...hub,r*cy,r,roll,0,2*pi);c.fillStyle=fill;c.fill();
+          };
+          circle(4.8,"#edf0f5");circle(4,"#252930");circle(2.9,"#87919c");circle(1.7,"#14181e");
+        }
+      }
+      const [u,v]=project(-123,200,38);
+      halo(u,v,70,36,accent+"7a");
+      const tip=project(150,-197,63);
+      halo(...tip,60,15,"#e6f2ff58");halo(...tip,50,1.5,"#ffffff9e");
+    };
+    const animate=(now:number)=>{
+      if(pausedRef.current&&prev>=0)return;
+      render(now);if(!reduced.matches&&visible)frame=requestAnimationFrame(animate);
+    };
+    function restart(){cancelAnimationFrame(frame);prev=-100;if(visible)frame=requestAnimationFrame(animate)}
+    const resize=new ResizeObserver(()=>{
+      const pixels=Math.min(1280,Math.round(el.clientWidth*Math.min(devicePixelRatio,2)));
+      if(pixels&&el.width!==pixels){el.width=el.height=pixels;restart()}
+    });
+    const observer=new IntersectionObserver(([e])=>{visible=e.isIntersecting;restart()});
+    const move=(e:PointerEvent)=>{
+      if(!reduced.matches){tx=e.clientX/innerWidth*2-1;ty=e.clientY/innerHeight*2-1}
+    };
+    kick.current=restart;
+    resize.observe(el);observer.observe(el);
+    reduced.addEventListener("change",restart);
+    window.addEventListener("pointermove",move,{passive:true});
+    restart();
+    return ()=>{cancelAnimationFrame(frame);observer.disconnect();resize.disconnect();window.removeEventListener("pointermove",move);reduced.removeEventListener("change",restart)};
+  },[meta,theme]);
+  return <canvas ref={ref} aria-hidden="true" width={670} height={670}/>;
 }

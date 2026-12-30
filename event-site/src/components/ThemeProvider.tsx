@@ -16,7 +16,7 @@ export interface ThemeMeta {
 
 export const THEMES: ThemeMeta[] = [
   { id: "cyber", name: "Cyber Void", swatch: "linear-gradient(135deg,#00f0ff,#8b5cf6)", primary: "#00F0FF", secondary: "#8B5CF6", tertiary: "#EC4899" },
-  { id: "dsu", name: "DSU Magenta", swatch: "linear-gradient(135deg,#f43f8e,#a855f7)", primary: "#F43F8E", secondary: "#A855F7", tertiary: "#FBBF24" },
+  { id: "dsu", name: "Titanium", swatch: "linear-gradient(135deg,#ff642c,#303338)", primary: "#FF6B38", secondary: "#D04415", tertiary: "#FBBF24" },
   { id: "emerald", name: "Matrix Bio", swatch: "linear-gradient(135deg,#10b981,#06b6d4)", primary: "#10B981", secondary: "#06B6D4", tertiary: "#A3E635" },
   { id: "light", name: "Daylight", swatch: "linear-gradient(135deg,#f8fafc,#4f46e5)", primary: "#4F46E5", secondary: "#DB2777", tertiary: "#0EA5E9" },
 ];
@@ -39,7 +39,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<ThemeId>("dsu");
 
   useEffect(() => {
-    const saved = (localStorage.getItem("vx_theme") as ThemeId | null);
+    let saved: ThemeId | null = null;
+    try { saved = localStorage.getItem("vx_theme") as ThemeId | null; } catch { /* session theme only */ }
     const valid = THEMES.some((t) => t.id === saved) ? saved! : "dsu";
     setThemeState(valid);
     document.documentElement.setAttribute("data-theme", valid);

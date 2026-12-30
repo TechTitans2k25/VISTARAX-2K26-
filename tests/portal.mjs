@@ -15,16 +15,16 @@ let qr=bytes;
 const user={getEmail:()=>'owner@example.invalid'};
 const resource={isTrashed:()=>false,getOwner:()=>user,getViewers:()=>[],getEditors:()=>[],getSharingAccess:()=>shared?'PUBLIC':'PRIVATE'};
 const sheet={
-  getLastRow:()=>5+rows.length, getMaxRows:()=>1000,
-  setFrozenRows:n=>assert.equal(n,5),setFrozenColumns:n=>assert.equal(n,2),
+  getLastRow:()=>1+rows.length, getMaxRows:()=>1000,
+  setFrozenRows:n=>assert.equal(n,1),setFrozenColumns:n=>assert.equal(n,2),
   getRange(i,j,n=1,k=1){
-    if(i==='B5:Z5')return {getValues:()=>[core.VX.headers]};
+    if(i==='A1:AB1')return {getValues:()=>[core.VX.headers]};
     return {
       setNumberFormat(){},
-      getValues:()=>rows.slice(i-6,i-6+n).map(r=>r.slice(j-2,j-2+k)),
+      getValues:()=>rows.slice(i-2,i-2+n).map(r=>r.slice(j-1,j-1+k)),
       getFormulas:()=>[Array(k).fill('')],
-      setValues(v){assert(locked);assert.equal(v[0].length,k);(rows[i-6]??=[]).splice(j-2,k,...v[0])},
-      setValue(v){assert(locked);rows[i-6][j-2]=v}
+      setValues(v){assert(locked);assert.equal(v[0].length,k);(rows[i-2]??=[]).splice(j-1,k,...v[0])},
+      setValue(v){assert(locked);rows[i-2][j-1]=v}
     }
   }
 };
@@ -37,13 +37,13 @@ const core=vm.createContext({
  Session:{getActiveUser:()=>({getEmail:()=>active}),getTemporaryActiveUserKey:()=>'visitor',getEffectiveUser:()=>user},
  Utilities:{getUuid:randomUUID,formatDate:()=>new Date().toISOString(),DigestAlgorithm:{SHA_256:'sha256'},
   base64Encode:b=>Buffer.from(b).toString('base64'),base64Decode:s=>Buffer.from(s,'base64'),
-  computeDigest:(a,b)=>[...createHash(a).update(b).digest()],newBlob:b=>({getBytes:()=>Buffer.from(b)})},
+  computeDigest:(a,b)=>[...createHash(a).update(b).digest()],newBlob:(b,mime,name)=>({mime,name,getBytes:()=>Buffer.from(b)})},
  CacheService:{getScriptCache:()=>({get:k=>cache.get(k),put:(k,v)=>cache.set(k,v),remove:k=>cache.delete(k)})},
  ScriptApp:{getProjectTriggers:()=>trigger?[{getHandlerFunction:()=>'review_'}]:[],
   newTrigger:()=>({timeBased:()=>({everyMinutes:()=>({create:()=>++trigger})})})},
  PropertiesService:{getScriptProperties:()=>({getProperties:()=>({...props}),getProperty:k=>props[k],setProperty:(k,v)=>props[k]=v})},
  LockService:{getScriptLock:()=>({tryLock(){if(locked)return false;locked=true;return true;},releaseLock(){locked=false;}})},
- SpreadsheetApp:{flush(){},openById:id=>{assert.equal(id,sheetID);return {getSheetByName:n=>{assert.equal(n,'Website');return sheet;}}}},
+ SpreadsheetApp:{flush(){},openById:id=>{assert.equal(id,sheetID);return {getSheetByName:n=>{assert.equal(n,'All Details');return sheet;}}}},
  DriveApp:{Access:{PRIVATE:'PRIVATE'},getFileById:id=>id===sheetID?resource:{...resource,getBlob:()=>({getBytes:()=>qr}),getSize:()=>qr.length},
   getFolderById:id=>{assert.equal(id,folderID);return {...resource,createFile(b){files.push(b);return {...resource,getUrl:()=>'https://drive.invalid/test'}}}}},
  MailApp:{getRemainingDailyQuota:()=>quota,sendEmail:e=>mails.push(e)}
@@ -63,15 +63,15 @@ function input(size){
   const {id}=ok(core.getChallenge());
   return {size,challenge:id,answer:cache.get('check:'+id),code:core.token_(),consent:true,
     name:'Leader '+size,email:'leader'+size+'@example.invalid',mobile:'981234567'+size,
-    track:core.VX.tracks[0],team:'Team '+size,college:'College',dept:'IT',year:'2nd year',
+    track:core.VX.tracks[0],team:'Team '+size,college:'College',
     members:Array.from({length:size-1},(_,i)=>({name:'Teammate '+i,email:'m'+size+i+'@example.invalid',
-      mobile:'96000000'+size+i,year:'3rd year',college:'Sample College',dept:'ECE'}))};
+      college:'Sample College'}))};
 }
 const team=input(3);
-for(const [key,value] of Object.entries({year:'0th year',name:'=TEXT()',mobile:'123',email:'abc',college:'x|y',dept:''})){
+for(const [key,value] of Object.entries({name:'=TEXT()',email:'abc',college:'x|y'})){
   assert.throws(()=>core.validate_({...team,members:[{...team.members[0],[key]:value},team.members[1]]}));
 }
-assert.throws(()=>core.validate_({...team,mobile:team.members[0].mobile}));
+assert.throws(()=>core.validate_({...team,mobile:'123'}));
 assert.throws(()=>core.validate_({...team,email:team.members[0].email}));
 function readOtp(){
   const msg=mails.pop();assert(msg);const otp=msg.body.match(/\b\d{6}\b/)[0];
@@ -84,10 +84,12 @@ function authorize(input){
 const entries=[];
 for(let n=1;n<=4;n++){
   const p=authorize(input(n)),r=ok(core.register({...p,fee:1,status:'Confirmed',total:1}));
+  no(core.lookup(p.code));no(core.lookup(r.id));
+  p.code=r.session;
+  assert.equal(r.id,String(1000+n));assert.equal(rows[n-1].length,28);
   assert.equal(r.total,300*n);assert.equal(r.status,'Awaiting payment');assert.equal(r.id,ok(core.lookup(p.code)).id);
   assert(!JSON.stringify(r).includes(p.email));assert(!JSON.stringify(rows).includes(p.code));
-  p.members.forEach((m,i)=>assert.equal(rows[n-1][C.member+i],
-    [m.name,m.year,m.dept,m.college,m.mobile,m.email].join(' | ')));
+  p.members.forEach((m,i)=>assert.deepEqual(rows[n-1].slice(C.member+3*i,C.member+3*i+3),[m.name,m.email,m.college]));
   entries.push(p);
 }
 no(core.register(entries[0]));no(core.register(input(1)));no(core.register({...input(2),name:'=1+1'}));
@@ -107,6 +109,7 @@ no(core.submitReceipt({...upload,pin:'wrong'}));
 assert.equal(ok(core.submitReceipt(upload)).status,'Under review');
 ok(core.submitReceipt(upload));no(core.submitReceipt({...upload,code:b.code}));
 no(core.submitReceipt({...upload,code:b.code,utr:'123456789012'}));assert.equal(files.length,1);
+assert.equal(files[0].name,upload.utr+(files[0].mime==='image/png'?'.png':'.jpg'));
 const r=rows[0];r[C.confirm]=r[C.id];r[C.bank]=upload.utr;r[C.amount]=299;
 core.review_();assert.equal(mails.length,0);r[C.amount]=300;r[C.bank]='999999999999';core.review_();assert.equal(mails.length,0);
 r[C.bank]=upload.utr;quota=0;core.review_();assert.equal(rows[0][C.mail],'Queued');
@@ -144,7 +147,10 @@ no(post('register',{...data,otp:'abcdef'}));
 const record=ok(post('register',data));
 no(post('register',data));
 assert.equal(record.total,300);
-assert.deepEqual(ok(post('lookup',data.code)),record);
+no(post('lookup',data.code));
+data.code=record.session;
+const {session,...publicRecord}=record;
+assert.deepEqual(ok(post('lookup',data.code)),publicRecord);
 assert(!JSON.stringify(record).includes(data.email));
 assert(!JSON.stringify(record).includes(sheetID));
 const details=ok(post('getPayment',data.code));
@@ -163,16 +169,16 @@ const dashboard=req();
 const ticket=dashboard.match(/const ticket='([0-9a-f]{32})'/)[1];
 assert(!dashboard.includes(data.email));
 const list=ok(core.organizerDesk(ticket));
-assert.equal(list.items.length,5);assert(!JSON.stringify(list).includes(rows[0][C.key]));
+assert.equal(list.items.length,5);assert(!JSON.stringify(list).includes(a.code));
 no(core.organizerDesk('invalid'));no(post('organizerDesk',ticket));
 active='';no(core.organizerDesk(ticket));active=user.getEmail();
 shared=true;no(core.organizerDesk(ticket));shared=false;
 const match={id:record.id,checked:true,amount:300,utr:proof.utr};
 for(const change of [{checked:false},{amount:200},{id:'VX-unknown'},{utr:upload.utr}])
   no(core.organizerDesk(ticket,{...match,...change}));
-assert(!rows[4][C.confirm]);assert(ok(core.organizerDesk(ticket,match)).queued);
-no(core.organizerDesk(ticket,match));assert.equal(rows[4][C.status],'Under review');
-core.review_();assert.equal(rows[4][C.status],'Confirmed');assert.equal(rows[4][C.mail],'Sent');
+assert(!rows[4][C.confirm]);assert(ok(core.organizerDesk(ticket,match)).accepted);
+no(core.organizerDesk(ticket,match));assert.equal(rows[4][C.status],'Confirmed');assert.equal(rows[4][C.mail],'Sent');const sentCount=mails.length;
+core.review_();assert.equal(mails.length,sentCount);assert.equal(rows[4][C.status],'Confirmed');assert.equal(rows[4][C.mail],'Sent');
 no(core.organizerDesk(ticket,match));cache.delete('desk:'+ticket);no(core.organizerDesk(ticket));
 function issue(email){
   const c=ok(post('getChallenge'));
@@ -195,7 +201,7 @@ quota=0;no(post('sendOtp',issue('quota@example.invalid')));
 assert.equal(rows.length,5);
 assert(!locked);
 console.log('OTP, expiry, lockout, owner-only dashboard, payment match and replay tests passed.');
-console.log('Portal simulation passed: 1–4 participants, separate private codes, consent, challenge, duplicates, sharing, QR pin, uploads, UTR, review, quota retry and deadline.');
+console.log('Portal simulation passed: 1–4 participants, browser-bound sessions, consent, challenge, duplicates, sharing, QR pin, uploads, UTR, review, quota retry and deadline.');
 
 
 // Exercise the actual embedded dashboard client with mock DOM and Apps Script RPC.
@@ -260,18 +266,18 @@ assert.match(resumed.session,/^s\.[0-9a-f]{32}$/);
 assert.equal(resumed.id,rows[1][C.id]);
 assert.equal(resumed.total,600);
 assert(!JSON.stringify(resumed).includes(b.email));
-assert(!JSON.stringify(resumed).includes(rows[1][C.key]));
+assert(!JSON.stringify(resumed).includes(b.code));
 assert(!JSON.stringify(rows).includes(resumed.session));
 no(post('verifyStatusOtp',login));
 no(post('lookup',resumed.session,{browser:core.token_()}));
 assert.equal(ok(post('lookup',resumed.session)).id,resumed.id);
-assert.equal(ok(post('lookup',b.code)).id,resumed.id);
+no(post('lookup',b.code));
 assert.equal(ok(post('getPayment',resumed.session)).total,600);
 assert.equal(before,JSON.stringify(rows));
 rows[1][C.email]='changed@example.invalid';no(post('lookup',resumed.session));rows[1][C.email]=b.email;
 ok(post('endSession',resumed.session));
 no(post('lookup',resumed.session));no(post('getPayment',resumed.session));
-assert.equal(ok(post('lookup',b.code)).id,resumed.id);
+no(post('lookup',b.code));
 cache.clear();
 props.MODE='CLOSED';
 const closed=ok(post('verifyStatusOtp',signin(a.email)));
@@ -313,4 +319,22 @@ const blocked=signin(b.email);
 for(let i=0;i<5;i++)no(post('verifyStatusOtp',{...blocked,otp:'bad'}));
 no(post('verifyStatusOtp',blocked));
 assert(!locked);
-console.log('Returning lead email, status-only OTP, legacy access, new registration, session expiry, sign out, receipt resume and closed intake passed.');
+console.log('Returning lead email, status-only OTP, old code rejection, new registration, session expiry, sign out, receipt resume and closed intake passed.');
+
+
+const removed=core.token_();
+
+no(post('lookup',removed));no(post('getPayment',removed));no(post('submitReceipt',{...proof,code:removed}));
+rows[3][C.team]='R&D';
+const pass=core.entryPass_(rows[3]);
+assert.equal(pass.to,entries[3].email);
+assert.match(pass.htmlBody,/R&amp;D/);
+assert.match(pass.htmlBody,/ENTRY PASS/);
+assert.match(pass.htmlBody,/1004/);
+assert.match(pass.htmlBody,/₹1200/);
+for(const p of [entries[3],...entries[3].members]){
+  assert(pass.htmlBody.includes(p.name)&&pass.body.includes(p.college));
+  assert(!pass.htmlBody.includes(p.email));
+}
+assert(mails.some(m=>m.htmlBody?.includes('ENTRY PASS')&&m.htmlBody.includes('1001')&&!m.body.includes(upload.utr)));
+console.log('Four-digit IDs, removed codes, UTR filename, entry pass, teammates and immediate mail passed.');

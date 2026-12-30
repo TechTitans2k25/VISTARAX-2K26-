@@ -8,13 +8,13 @@ TECH TITANS · Department of Information Technology · Dhanalakshmi Srinivasan U
 
 The static Next.js site collects each participant’s details, displays the approved UPI QR and accepts a bank reference and receipt. Enter solo or in teams of two to four at ₹300 per person. Use [Check status](https://techtitans2k25.github.io/VISTARAX-2K26-/registration/?status=1) with the team lead’s email and a fresh six-digit OTP to resume payment or check status. No Google account is required to register. Registration stays open until the organizer closes it.
 
-Only the public Apps Script deployment ID belongs in `event-site/registration.json`. The registration service stores entries in a private Sheet and receipts in a restricted Drive folder. Keep configured scripts, storage IDs, access codes, screenshots and exports out of Git. The [organizer guide](apps-script/README.md) covers deployment and payment review.
+Only the public Apps Script deployment ID belongs in `event-site/registration.json`. The registration service stores entries in a private Sheet and receipts in a restricted Drive folder. Keep configured scripts, storage IDs, screenshots and exports out of Git. The [organizer guide](apps-script/README.md) covers deployment and payment review.
 
 ### Reviewing registrations
 
-- Use the **Website** tab for bank review and **Roster** for individual participants. Keep legacy tabs for past records. Use filter views to avoid moving rows.
-- Check the actual receiving bank account for the amount, date, recipient and unique UTR. A screenshot alone cannot confirm a payment.
-- In the same row, enter the bank UTR in **H**, the amount credited in rupees in **I**, then copy the matching registration ID from **B** into **J**. Only do this when the credit matches. The review job checks every five minutes and can email the team lead once confirmed.
+- Open the private dashboard as the owner. Filter by **Under review** and compare the actual bank credit with the amount, date, recipient and unique UTR.
+- Choose **Verify and send entry pass** after matching. The team lead receives one pass listing the team. Check the email status in the dashboard.
+- The private workbook contains **Payments**, **Team Leads**, **Team Members** and **All Details**. The first three views update automatically from All Details. Do not type into the views.
 
 ### Testing the website
 

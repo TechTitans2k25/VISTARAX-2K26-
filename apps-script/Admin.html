@@ -5,22 +5,22 @@
 <meta name="referrer" content="no-referrer">
 <title>VISTARAX · Organizer desk</title>
 <style>
-*{box-sizing:border-box}body{margin:0;color:#191937;background:#f4f5fa;font:15px/1.5 system-ui,sans-serif}
-header{background:#191735;color:white}header>div,main{width:min(1180px,94%);margin:auto}
+*{box-sizing:border-box}body{margin:0;color:#151820;background:#f4f5fa;font:15px/1.5 system-ui,sans-serif}
+header{background:#121417;color:white}header>div,main{width:min(1180px,94%);margin:auto}
 header>div,.bar,.tools,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-header>div{padding:18px 0}header strong{font-size:20px;letter-spacing:-.7px}header b{color:#b3a2ff}
-header span,small{font-size:13px;color:#63647b}header span{color:#e3dcff}
+header>div{padding:18px 0}header strong{font-size:20px;letter-spacing:-.7px}header b{color:#ff763f}
+header span,small{font-size:13px;color:#63647b}header span{color:#dedfe6}
 h1,h2{letter-spacing:-.045em;line-height:1.1;margin:0}h1{font-size:clamp(30px,4vw,42px)}h2{font-size:25px}
 .bar{margin:32px 0 20px}.bar small{display:block;margin-top:9px}
 #metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}
 article,section,dialog{background:white;border:1px solid #e1e1ef;border-radius:17px;box-shadow:0 3px 10px #14153b06}
 article{padding:20px}article strong{display:block;font-size:clamp(22px,3vw,32px);letter-spacing:-1px;font-variant-numeric:tabular-nums}
-article:last-child{background:#ede9fe;color:#4820ae}
+article:last-child{background:#ffe7dc;color:#893210}
 button,input,select,a{font:inherit;border-radius:9px;padding:10px 14px;min-height:43px}
 input,select{border:1px solid #cccdde;background:white;min-width:0;color:inherit}
-button,a{cursor:pointer;color:#4f2bad;background:#efecff;border:0;text-decoration:none;font-weight:600}
-.primary{background:#5c37c8;color:white}button:disabled{opacity:.55;cursor:default}button:hover:enabled,a:hover{filter:brightness(.94)}
-:focus-visible{outline:3px solid #8460ec;outline-offset:2px}
+button,a{cursor:pointer;color:#983606;background:#fff1e9;border:0;text-decoration:none;font-weight:600}
+.primary{background:#b64013;color:white}button:disabled{opacity:.55;cursor:default}button:hover:enabled,a:hover{filter:brightness(.94)}
+:focus-visible{outline:3px solid #fa713c;outline-offset:2px}
 .tools,nav{padding:18px}#search{flex:1;min-width:180px}
 table{border-collapse:collapse;width:100%;text-align:left;font-size:14px}th{font-size:12px;background:#f6f6fc;color:#545374}
 td,th{padding:14px 18px;border-block:1px solid #ededf5}td small{display:block;margin-top:3px}td:first-child{overflow-wrap:anywhere;max-width:310px}
@@ -30,7 +30,7 @@ dialog{width:min(480px,95%);max-height:92dvh;padding:26px;color:inherit;overflow
 dialog .bar{margin:0 0 12px}dialog p{overflow-wrap:anywhere}dialog a{display:inline-block}dialog small{display:block}
 label{display:block;margin:16px 0}form input:not([type=checkbox]){width:100%;display:block;margin-top:4px}
 input[type=checkbox]{width:18px;height:18px;min-height:0;vertical-align:middle}form button{width:100%}
-[role=alert]{color:#9e2646}#notice{color:#433a80}footer{padding:20px 0 42px;color:#5a5c78;font-size:13px}
+[role=alert]{color:#9e2646}#notice{color:#4c5260}footer{padding:20px 0 42px;color:#5a5c78;font-size:13px}
 @media(max-width:760px){#metrics{grid-template-columns:repeat(2,1fr);gap:8px}article{padding:13px}.tools>*{width:100%}
 thead{display:none}tr{display:grid;grid-template-columns:1fr auto;padding:14px 12px;border-bottom:1px solid #eee}td{border:0;padding:4px}
 td:first-child{grid-column:span 2;max-width:none}td:nth-child(3),td:last-child{text-align:right}td:nth-child(4){align-self:center}}
@@ -50,7 +50,7 @@ td:first-child{grid-column:span 2;max-width:none}td:nth-child(3),td:last-child{t
 <table><thead><tr><th>Team / lead</th><th>People</th><th>Fee</th><th>Status</th><th>Details</th></tr></thead><tbody id="rows"></tbody></table>
 <nav><small id="count"></small><div><button id="prev">Previous</button> <button id="next">Next</button></div></nav>
 </section>
-<footer>Compare the bank credit with the submitted receipt before approving. The scheduled review checks matches every five minutes. Refresh to see updates. Close this tab when finished.</footer>
+<footer>Compare the bank credit with the submitted receipt before approving. A successful match sends the entry pass to the lead. Queued passes are retried every five minutes. Refresh to see updates. Close this tab when finished.</footer>
 </main>
 <dialog id="detail" aria-labelledby="title">
 <div class="bar"><h2 id="title">Payment review</h2><button id="close">Close</button></div>
@@ -59,7 +59,7 @@ td:first-child{grid-column:span 2;max-width:none}td:nth-child(3),td:last-child{t
 <label>UTR from bank statement<input required name="utr" inputmode="numeric" maxlength="12" pattern="[0-9]{12}" placeholder="12 digits"></label>
 <label>Amount credited (₹)<input required name="amount" type="number" min="1" step="1"></label>
 <label><input required type="checkbox" name="checked"> I verified the credit, payer, date and recipient in the receiving bank account.</label>
-<button class="primary" id="save">Submit bank match</button>
+<button class="primary" id="save">Verify and send entry pass</button>
 </form>
 <p role="alert" id="error"></p>
 </dialog>
@@ -97,12 +97,13 @@ function openDetails(r){
   const box=by('info');box.replaceChildren();
   add(box,'strong',r.team+' · '+money(r.total));add(box,'small',r.id+' · '+r.status);
   add(box,'p',r.lead+' · '+r.college+' · '+r.track);
+  for(const person of (r.roster||[]).slice(1))add(box,'p',person.name+' · '+person.college);
   add(box,'small','Registered '+r.time+' IST');
   if(r.utr)add(box,'p','Submitted UTR: '+r.utr);
   if(r.proof&&/^https:\/\/drive\.google\.com\//.test(r.proof)){
     const a=add(box,'a','Open private receipt ↗');a.href=r.proof;a.target='_blank';a.rel='noopener noreferrer';
   }
-  if(r.mail)add(box,'p','Confirmation email: '+r.mail);
+  if(r.mail)add(box,'p','Entry pass email · '+r.mail);
   if(r.queued&&r.status==='Under review')add(box,'p','A bank match is queued. Check the sheet if the next review does not confirm it.');
   by('match').hidden=r.status!=='Under review'||r.queued||!r.proof;
   by('detail').showModal();
